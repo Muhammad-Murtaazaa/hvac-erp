@@ -374,7 +374,7 @@ export default function POPdfPage() {
               <div className="mt-2 pt-1.5 border-t border-dashed border-black/40">
                 <span className="text-black block font-bold text-xs">Delivery Address:</span>
                 <div className="text-black font-semibold leading-relaxed whitespace-pre-line text-xs">
-                  {meta.deliveryAddress || (selectedCompany === "GREEN_LEAVES" ? "Office # 2, 4th Floor, Corporate #7, Executive Block, Civil Center, Gulberg Greens Islamabad" : selectedCompany === "TECAIR" ? "TECAIR Warehouse, 3rd Floor Home Sphere Plaza R-Sector, C-18 DHA Multan" : selectedCompany === "MTS" ? "MTS Warehouse, Plot # 2, Industrial Triangle, Model Town, Kahuta Road, Islamabad" : "Technicool Engineering Warehouse, Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan")}
+                  {meta.deliveryAddress || (selectedCompany === "GREEN_LEAVES" ? "Office # 2, 4th Floor, Corporate #7, Executive Block, Civil Center, Gulberg Greens Islamabad" : selectedCompany === "TECAIR" ? "TECAIR Warehouse, 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan" : selectedCompany === "MTS" ? "MTS Warehouse, Plot # 2, Industrial Triangle, Model Town, Kahuta Road, Islamabad" : "Technicool Engineering Warehouse, Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan")}
                 </div>
               </div>
             </div>
@@ -539,7 +539,7 @@ export default function POPdfPage() {
               </span>
             </div>
             <div className="text-[11px] font-semibold text-black mt-1">
-              <strong className="text-black font-black">Office:</strong> 3<sup>rd</sup> Floor Home Sphere Plaza R-Sector, C-18 DHA Multan.
+              <strong className="text-black font-black">Office:</strong> 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan.
             </div>
           </div>
         ) : (

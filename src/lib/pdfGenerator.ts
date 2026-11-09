@@ -186,7 +186,7 @@ export function drawLetterheadFooter(doc: any, company: "TCE" | "TECAIR" | "MTS"
     doc.font("Roboto-Bold").fontSize(8).fillColor("#000000");
     doc.text("Web: www.tecair.com.pk   Mail: services@tecair.com.pk   Cell: 0300-8304978", 50, footerY + 6, { align: "center", width: 500 });
     doc.font("Roboto-Bold").fontSize(7.5).fillColor("#000000");
-    doc.text("Office: 3rd Floor Home Sphere Plaza R-Sector, C-18 DHA Multan.", 50, footerY + 17, { align: "center", width: 500 });
+    doc.text("Office: 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan.", 50, footerY + 17, { align: "center", width: 500 });
   } else {
     doc.moveTo(50, footerY).lineTo(550, footerY).strokeColor("#cbd5e1").lineWidth(0.5).stroke();
     doc.font("Roboto-Regular").fontSize(7.5).fillColor("#64748b");
@@ -1269,9 +1269,41 @@ export function generateBusinessSummaryPDF(data: BusinessSummaryData): Promise<B
   });
 }
 
-export function generateSOAPDF(soaData: any): Promise<Buffer> {
+export function generateSOAPDF(soaData: any, companyOverride?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
+      let detectedCompany = (companyOverride || (soaData as any)?.company || (soaData as any)?.partyInfo?.company || "").toUpperCase();
+      
+      // Auto-detect TECAIR from transactions if not explicitly supplied
+      if (!detectedCompany && Array.isArray((soaData as any)?.transactions)) {
+        const hasTecAirTx = (soaData as any).transactions.some((tx: any) =>
+          tx.referenceNumber?.includes("INV-10042") ||
+          tx.referenceNumber?.includes("INV-10043") ||
+          tx.referenceNumber?.includes("DO-10030") ||
+          tx.referenceNumber?.includes("DO-10031") ||
+          tx.referenceNumber?.includes("PO-10007") ||
+          tx.referenceNumber?.includes("PO-10008") ||
+          tx.referenceNumber?.includes("PO-10012") ||
+          tx.referenceNumber?.includes("PO-10014") ||
+          tx.referenceNumber?.includes("BPV-10008") ||
+          (tx.description && /tecair/i.test(tx.description)) ||
+          (tx.company && tx.company.toUpperCase() === "TECAIR")
+        );
+        if (hasTecAirTx) {
+          detectedCompany = "TECAIR";
+        }
+      }
+
+      const company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" =
+        detectedCompany === "TECAIR"
+          ? "TECAIR"
+          : detectedCompany === "GREEN_LEAVES"
+          ? "GREEN_LEAVES"
+          : detectedCompany === "MTS"
+          ? "MTS"
+          : "TCE";
+      const isTecAir = company === "TECAIR";
+
       const doc = new PDFDocument({ margin: 35, size: "A4", font: fontRegularPath });
       const chunks: Buffer[] = [];
 
@@ -1309,7 +1341,8 @@ export function generateSOAPDF(soaData: any): Promise<Buffer> {
       };
 
       const drawTableHeader = (headerY: number) => {
-        doc.rect(35, headerY, 525, 20).fill("#4688b9").stroke();
+        const headerColor = isTecAir ? "#0f766e" : "#4688b9";
+        doc.rect(35, headerY, 525, 20).fill(headerColor).stroke();
         doc.font("Roboto-Bold").fontSize(7).fillColor("#ffffff");
         doc.text("Date", 40, headerY + 6, { width: 45, align: "left" });
         doc.text("Document of\nReference", 88, headerY + 3, { width: 72, align: "left" });
@@ -1322,16 +1355,47 @@ export function generateSOAPDF(soaData: any): Promise<Buffer> {
       };
 
       // ================= PAGE 1 HEADER =================
-      // 1. Top-Left: Company Info Block (Logo removed)
+      // 1. Top-Left: Company Info Block
       const compY = 30;
-      doc.font("Roboto-Bold").fontSize(9).fillColor("#0f172a").text("TECHNICOOL ENGINEERING", 35, compY);
-      doc.font("Roboto-Regular").fontSize(6.8).fillColor("#475569");
-      doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 35, compY + 11, { width: 220 });
-      doc.text("Phone No. +92-321-8304978", 35, compY + 28, { width: 220 });
+
+      if (isTecAir) {
+        let tecairLogoLoaded = false;
+        try {
+          const possiblePaths = [
+            path.resolve("public/TECAIR logo.png"),
+            path.resolve("public/tecair-logo.png"),
+            path.join(process.cwd(), "public", "TECAIR logo.png"),
+            path.join(process.cwd(), "public", "tecair-logo.png"),
+          ];
+          for (const p of possiblePaths) {
+            if (fs.existsSync(p)) {
+              doc.image(p, 35, compY, { width: 110 });
+              tecairLogoLoaded = true;
+              break;
+            }
+          }
+        } catch (e) {
+          console.error("Error loading TECAIR logo image in SOA:", e);
+        }
+
+        const textY = tecairLogoLoaded ? compY + 34 : compY + 16;
+        if (!tecairLogoLoaded) {
+          doc.font("Roboto-Bold").fontSize(12).fillColor("#0f766e").text("TECAIR", 35, compY);
+        }
+        doc.font("Roboto-Regular").fontSize(6.8).fillColor("#475569");
+        doc.text("2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan.", 35, textY, { width: 220 });
+        doc.text("Phone No. 0300-8304978  |  Web: www.tecair.com.pk", 35, textY + 18, { width: 220 });
+      } else {
+        doc.font("Roboto-Bold").fontSize(9).fillColor("#0f172a").text("TECHNICOOL ENGINEERING", 35, compY);
+        doc.font("Roboto-Regular").fontSize(6.8).fillColor("#475569");
+        doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 35, compY + 11, { width: 220 });
+        doc.text("Phone No. +92-321-8304978", 35, compY + 28, { width: 220 });
+      }
 
       // 2. Top-Right: Statement Title & Document Info Block
       const titleText = "Statement";
-      doc.font("Roboto-Bold").fontSize(18).fillColor("#27496d").text(titleText, 300, 28, { width: 260, align: "right" });
+      const titleColor = isTecAir ? "#0f766e" : "#27496d";
+      doc.font("Roboto-Bold").fontSize(18).fillColor(titleColor).text(titleText, 300, 28, { width: 260, align: "right" });
 
       const docDateStr = formatDateShort(new Date());
       const statementNo = soaData.statementNumber || (soaData.partyInfo?.id ? soaData.partyInfo.id.slice(0, 8).toUpperCase() : "86");
@@ -1411,7 +1475,7 @@ export function generateSOAPDF(soaData: any): Promise<Buffer> {
           // Check for page break
           if (y > 750) {
             doc.addPage();
-            doc.font("Roboto-Bold").fontSize(14).fillColor("#27496d").text("Statement", 35, 30);
+            doc.font("Roboto-Bold").fontSize(14).fillColor(titleColor).text("Statement", 35, 30);
             y = 48;
             drawTableHeader(y);
             y += 20;
@@ -1984,7 +2048,7 @@ export function generatePurchaseOrderPDF(poData: any, companyOverride?: string):
 
       doc.text(`Status: ${poData.status || "APPROVED"}`, 330, detailsY + 16);
       if (vendor.ntn) doc.text(`Vendor NTN: ${vendor.ntn}`, 330, detailsY + 28);
-      const deliveryLoc = company === "GREEN_LEAVES" ? "Green Leaves Islamabad" : company === "TECAIR" ? "TECAIR Multan" : company === "MTS" ? "MTS Islamabad" : "Technicool Multan";
+      const deliveryLoc = company === "GREEN_LEAVES" ? "Green Leaves Islamabad" : company === "TECAIR" ? "2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan" : company === "MTS" ? "MTS Islamabad" : "Technicool Multan";
       doc.text(`Delivery Location: ${meta.deliveryAddress || deliveryLoc}`, 330, detailsY + 40, { width: 220, height: 20, ellipsis: true });
 
       let y = detailsY + 75;

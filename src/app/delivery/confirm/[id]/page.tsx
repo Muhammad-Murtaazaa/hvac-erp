@@ -372,7 +372,9 @@ export default function DeliveryConfirmationPage() {
 
         <div className="text-center pt-2">
           <p className="text-[11px] text-slate-400">
-            Technicool Engineering • Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan
+            {deliveryOrder?.company === "TECAIR"
+              ? "TECAIR • 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan"
+              : "Technicool Engineering • Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan"}
           </p>
         </div>
       </div>

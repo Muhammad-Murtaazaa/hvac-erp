@@ -1972,9 +1972,10 @@ function FinancialsPageContent() {
   const handleDownloadSOAPDF = () => {
     if (!soaData) return;
     const token = localStorage.getItem("token") || "";
+    const activeCo = localStorage.getItem("active_company") || "TCE";
     const url = `/api/pdf?type=soa&partyType=${partyType}&partyId=${selectedPartyId}&partyName=${encodeURIComponent(
       selectedPartyName
-    )}&startDate=${soaStartDate}&endDate=${soaEndDate}&inline=true&token=${token}`;
+    )}&startDate=${soaStartDate}&endDate=${soaEndDate}&inline=true&token=${token}&company=${encodeURIComponent(activeCo)}`;
     window.open(url, "_blank");
   };
 
@@ -3476,9 +3477,10 @@ function FinancialsPageContent() {
                               type="button"
                               onClick={() => {
                                 const token = localStorage.getItem("token") || "";
+                                const activeCo = localStorage.getItem("active_company") || "TCE";
                                 const url = `/api/pdf?type=soa&partyType=${party.partyType}&partyId=${party.id || ""}&partyName=${encodeURIComponent(
                                   party.name
-                                )}&startDate=2024-01-01&endDate=${new Date().toISOString().split("T")[0]}&inline=true&token=${token}`;
+                                )}&startDate=2024-01-01&endDate=${new Date().toISOString().split("T")[0]}&inline=true&token=${token}&company=${encodeURIComponent(activeCo)}`;
                                 window.open(url, "_blank");
                               }}
                               title="Download Official Statement PDF"

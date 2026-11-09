@@ -42,14 +42,18 @@ export async function GET(req: Request) {
 
     let pdfBuffer: Buffer;
     let fileName = `Document_${id || "export"}.pdf`;
-    const companyParam = searchParams.get("company");
+    const companyParam = searchParams.get("company")?.toUpperCase();
+    const tokenCompany = (session as any)?.company;
     const activeComp = getActiveCompany(req);
-    const companyOverride: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" | undefined =
-      (companyParam === "GREEN_LEAVES" || companyParam === "GREEN LEAVES")
+    const resolvedCompany: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" | undefined =
+      (companyParam === "TECAIR" || tokenCompany === "TECAIR" || activeComp === "TECAIR")
+        ? "TECAIR"
+        : (companyParam === "GREEN_LEAVES" || companyParam === "GREEN LEAVES")
         ? "GREEN_LEAVES"
-        : (companyParam === "TECAIR" || companyParam === "TCE" || companyParam === "MTS")
-        ? companyParam
-        : (activeComp === "TECAIR" ? "TECAIR" : undefined);
+        : (companyParam === "MTS" || tokenCompany === "MTS")
+        ? "MTS"
+        : (companyParam === "TCE" ? "TCE" : undefined);
+    const companyOverride = resolvedCompany;
 
     if (type === "quotation") {
       const quotation = await prisma.quotation.findUnique({
@@ -247,9 +251,10 @@ export async function GET(req: Request) {
         partyName,
         startDateStr,
         endDateStr,
+        company: companyOverride,
       });
 
-      pdfBuffer = await generateSOAPDF(soaReport);
+      pdfBuffer = await generateSOAPDF(soaReport, companyOverride);
       const targetPartyName = soaReport.partyInfo?.name || partyName || "Party";
       const periodLabel = startDateStr && endDateStr ? `${startDateStr}_to_${endDateStr}` : (startDateStr || endDateStr || "Statement");
       fileName = buildPdfFileName({

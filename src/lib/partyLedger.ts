@@ -1,4 +1,4 @@
-import prisma from "@/lib/db";
+import prismaProxy, { getPrismaClient, getActiveCompany, CompanyId } from "@/lib/db";
 import { parseInvoiceMetadata } from "@/lib/invoiceHelper";
 
 export type PartyLedgerType = "CUSTOMER" | "VENDOR" | "EMPLOYEE" | "CONSOLIDATED";
@@ -22,13 +22,18 @@ export async function getPartyLedgerReportData({
   partyName,
   startDateStr,
   endDateStr,
+  company,
 }: {
   partyType: PartyLedgerType;
   partyId?: string;
   partyName?: string;
   startDateStr?: string;
   endDateStr?: string;
+  company?: string;
 }) {
+  const resolvedCompany: CompanyId = (company ? company.toUpperCase() : getActiveCompany()) === "TECAIR" ? "TECAIR" : "TCE";
+  const prisma = getPrismaClient(resolvedCompany);
+
   const startDate = startDateStr ? new Date(startDateStr) : new Date("2024-01-01");
   startDate.setHours(0, 0, 0, 0);
 
@@ -692,6 +697,7 @@ export async function getPartyLedgerReportData({
   return {
     partyInfo: resolvedPartyInfo,
     partyType,
+    company: resolvedCompany,
     period: {
       startDate: startDate.toISOString().split("T")[0],
       endDate: endDate.toISOString().split("T")[0],

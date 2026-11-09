@@ -25,6 +25,8 @@ export async function GET(req: Request) {
     const partyName = searchParams.get("partyName") || undefined;
     const startDateStr = searchParams.get("startDate") || undefined;
     const endDateStr = searchParams.get("endDate") || undefined;
+    const companyParam = searchParams.get("company")?.toUpperCase();
+    const activeCompany = companyParam === "TECAIR" || (session as any)?.company === "TECAIR" ? "TECAIR" : "TCE";
 
     if (!partyName && !partyId) {
       return NextResponse.json({ error: "partyName or partyId is required" }, { status: 400 });
@@ -36,6 +38,7 @@ export async function GET(req: Request) {
       partyName,
       startDateStr,
       endDateStr,
+      company: activeCompany,
     });
 
     return NextResponse.json(reportData);

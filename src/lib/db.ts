@@ -77,6 +77,31 @@ export function getActiveCompany(req?: Request): CompanyId {
         const upper = qCompany.toUpperCase();
         if (upper === "TECAIR" || upper === "TCE") return upper as CompanyId;
       }
+
+      // 4. Token payload inspection (query param or auth header or cookie)
+      const authHeader = req.headers.get("authorization");
+      let token = "";
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        token = authHeader.split(" ")[1];
+      } else {
+        token = url.searchParams.get("token") || "";
+        if (!token) {
+          const tokenMatch = cookieHeader.match(/token=([^;]+)/i);
+          if (tokenMatch) token = tokenMatch[1];
+        }
+      }
+      if (token) {
+        try {
+          const parts = token.split(".");
+          if (parts.length === 3) {
+            const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"));
+            if (payload && payload.company) {
+              const upper = String(payload.company).toUpperCase();
+              if (upper === "TECAIR" || upper === "TCE") return upper as CompanyId;
+            }
+          }
+        } catch (_) {}
+      }
     } catch (_) {}
   }
 
@@ -95,6 +120,20 @@ export function getActiveCompany(req?: Request): CompanyId {
     if (cCompany) {
       const upper = cCompany.toUpperCase();
       if (upper === "TECAIR" || upper === "TCE") return upper as CompanyId;
+    }
+
+    const cToken = c.get("token")?.value;
+    if (cToken) {
+      try {
+        const parts = cToken.split(".");
+        if (parts.length === 3) {
+          const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"));
+          if (payload && payload.company) {
+            const upper = String(payload.company).toUpperCase();
+            if (upper === "TECAIR" || upper === "TCE") return upper as CompanyId;
+          }
+        }
+      } catch (_) {}
     }
   } catch (_) {
     // Outside active request context (e.g. background job, CLI script, build)

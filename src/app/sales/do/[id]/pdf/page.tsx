@@ -526,7 +526,7 @@ export default function DeliveryOrderPdfPage() {
               </span>
             </div>
             <div className="text-[11px] font-semibold text-black mt-1">
-              <strong className="text-black font-black">Office:</strong> 3<sup>rd</sup> Floor Home Sphere Plaza R-Sector, C-18 DHA Multan.
+              <strong className="text-black font-black">Office:</strong> 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan.
             </div>
           </div>
         ) : (
