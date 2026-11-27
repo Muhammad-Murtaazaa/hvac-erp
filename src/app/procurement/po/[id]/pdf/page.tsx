@@ -168,17 +168,32 @@ export default function POPdfPage() {
             print-color-adjust: exact !important;
           }
           .page-container {
-            /* Allow the document to flow onto page 2+ instead of clipping at one page */
-            min-height: auto !important;
+            /* Real table layout below makes the letterhead header/footer repeat
+               on every printed page with their space reserved - no overlap, no cuts */
+            display: block !important;
+            width: 100% !important;
             max-height: none !important;
             height: auto !important;
             overflow: visible !important;
-            padding: ${orientation === "landscape" ? "5mm 8mm 6mm 8mm" : "5mm 8mm 6mm 8mm"} !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
-            display: block !important;
+          }
+          .po-sheet {
+            width: 100% !important;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+          }
+          .doc-header-inner {
+            padding: 5mm 8mm 0 8mm !important;
           }
           .page-content {
-            display: block !important;
+            padding: 0 8mm !important;
+          }
+          .page-footer-inner {
+            padding: 3mm 8mm 5mm 8mm !important;
+          }
+          .watermark {
+            display: none !important;
           }
           .terms-section {
             break-inside: auto !important;
@@ -186,17 +201,6 @@ export default function POPdfPage() {
           }
           .terms-section .term-row {
             break-inside: avoid !important;
-            page-break-inside: avoid !important;
-          }
-          .page-footer {
-            /* Footer flows after the content (end of the last page) so it can
-               never overlap or hide the terms & conditions above it */
-            position: static !important;
-            margin-top: 6mm !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-          }
-          .terms-section .term-row {
             page-break-inside: avoid !important;
           }
         }
@@ -299,9 +303,8 @@ export default function POPdfPage() {
 
       {/* Invoice Sheet */}
       <div className={`page-container ${orientation === "landscape" ? "max-w-[297mm]" : "max-w-4xl"} mx-auto bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black font-sans relative overflow-hidden font-normal`}>
-        <div className="page-content">
-          {/* Background Logo Watermark */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none z-0">
+        {/* Background Logo Watermark (screen only) */}
+        <div className="watermark absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none z-0">
             <img
               src={selectedCompany === "TECAIR" ? "/TECAIR logo.png" : selectedCompany === "MTS" ? "/MTS-logo.png" : selectedCompany === "GREEN_LEAVES" ? "/green leaves.png" : "/logo.png"}
               alt="Watermark"
@@ -309,6 +312,11 @@ export default function POPdfPage() {
             />
           </div>
 
+        <table className="po-sheet w-full border-separate border-spacing-0">
+          <thead>
+            <tr>
+              <td className="p-0 align-top">
+                <div className="doc-header-inner">
           {/* Brand Header */}
           {selectedCompany === "GREEN_LEAVES" ? (
             /* Official Green Leaves Letterhead Header */
@@ -363,7 +371,14 @@ export default function POPdfPage() {
               </div>
             </div>
           )}
-
+                </div>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="p-0 align-top">
+        <div className="page-content">
           {/* Document Title */}
           <h2 className="text-center text-xl font-bold tracking-widest text-black uppercase my-5 font-mono">
             PURCHASE ORDER
@@ -527,7 +542,13 @@ export default function POPdfPage() {
             </div>
           ) : null}
         </div>
-
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className="p-0 align-top">
+                <div className="page-footer-inner">
         {/* Letterhead Footer */}
         {selectedCompany === "MTS" ? null : selectedCompany === "GREEN_LEAVES" ? (
           /* Official Green Leaves Letterhead Footer */
@@ -576,6 +597,11 @@ export default function POPdfPage() {
             </div>
           </div>
         )}
+                </div>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
 
       </div>
     </div>
