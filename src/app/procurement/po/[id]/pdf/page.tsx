@@ -173,7 +173,7 @@ export default function POPdfPage() {
             max-height: none !important;
             height: auto !important;
             overflow: visible !important;
-            padding: ${orientation === "landscape" ? "5mm 8mm 14mm 8mm" : "5mm 8mm 14mm 8mm"} !important;
+            padding: ${orientation === "landscape" ? "5mm 8mm 6mm 8mm" : "5mm 8mm 6mm 8mm"} !important;
             box-sizing: border-box !important;
             display: block !important;
           }
@@ -189,14 +189,15 @@ export default function POPdfPage() {
             page-break-inside: avoid !important;
           }
           .page-footer {
-            /* Letterhead footer repeats at the bottom of every printed page */
-            position: fixed !important;
-            bottom: 0 !important;
-            left: 8mm !important;
-            right: 8mm !important;
-            background: #fff !important;
+            /* Footer flows after the content (end of the last page) so it can
+               never overlap or hide the terms & conditions above it */
+            position: static !important;
+            margin-top: 6mm !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+          }
+          .terms-section .term-row {
+            page-break-inside: avoid !important;
           }
         }
       `}} />
