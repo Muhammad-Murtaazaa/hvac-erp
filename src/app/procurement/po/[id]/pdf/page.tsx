@@ -168,19 +168,33 @@ export default function POPdfPage() {
             print-color-adjust: exact !important;
           }
           .page-container {
-            min-height: ${orientation === "landscape" ? "200mm" : "287mm"} !important;
-            max-height: ${orientation === "landscape" ? "205mm" : "295mm"} !important;
-            padding: ${orientation === "landscape" ? "5mm 8mm 5mm 8mm" : "5mm 8mm 5mm 8mm"} !important;
+            /* Allow the document to flow onto page 2+ instead of clipping at one page */
+            min-height: auto !important;
+            max-height: none !important;
+            height: auto !important;
+            overflow: visible !important;
+            padding: ${orientation === "landscape" ? "5mm 8mm 14mm 8mm" : "5mm 8mm 14mm 8mm"} !important;
             box-sizing: border-box !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
+            display: block !important;
           }
           .page-content {
-            flex: 1 0 auto !important;
+            display: block !important;
+          }
+          .terms-section {
+            break-inside: auto !important;
+            page-break-inside: auto !important;
+          }
+          .terms-section .term-row {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
           .page-footer {
-            margin-top: auto !important;
+            /* Letterhead footer repeats at the bottom of every printed page */
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 8mm !important;
+            right: 8mm !important;
+            background: #fff !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
           }
@@ -495,15 +509,15 @@ export default function POPdfPage() {
 
           {/* Terms & Conditions Section */}
           {parsedTerms.length > 0 ? (
-            <div className="mt-2.5 pt-1.5 border-t-2 border-black font-sans break-inside-avoid">
+            <div className="terms-section mt-2.5 pt-1.5 border-t-2 border-black font-sans">
               <div className="mb-1">
-                <span className="font-bold text-[9.5px] uppercase tracking-wider text-black">
+                <span className="font-bold text-[11px] uppercase tracking-wider text-black">
                   TERMS &amp; CONDITIONS
                 </span>
               </div>
-              <div className="space-y-0.5 text-[7.5px] leading-[1.2] text-black">
+              <div className="space-y-1 text-[9px] leading-[1.35] text-black">
                 {parsedTerms.map((t, idx) => (
-                  <div key={idx} className="flex gap-1.5 items-start text-left">
+                  <div key={idx} className="term-row flex gap-1.5 items-start text-left">
                     {t.title && <span className="font-bold shrink-0 text-black">{t.title}</span>}
                     <span className="font-normal text-slate-900">{t.text}</span>
                   </div>
