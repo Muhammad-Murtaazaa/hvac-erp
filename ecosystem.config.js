@@ -2,11 +2,11 @@ module.exports = {
   apps: [
     {
       name: "hvac-erp",
-      script: "npm",
+      script: "./node_modules/next/dist/bin/next",
       args: "start",
       cwd: "./",
-      instances: 1,
-      exec_mode: "fork",
+      instances: 4,
+      exec_mode: "cluster",
       autorestart: true,
       watch: false,
       max_memory_restart: "1G",
