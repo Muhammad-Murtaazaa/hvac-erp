@@ -88,8 +88,12 @@ export async function ensureCustomer(data: CustomerInput) {
  */
 export async function syncAllCustomers() {
   try {
-    // 1. Fetch distinct sources
-    const [complaints, invoices, dos, ledgerParties] = await Promise.all([
+    // 1. Fetch distinct sources, plus every existing Customer once.
+    //    (Performance: the previous version re-queried the Customer table
+    //    once per unique name inside the loop below - ~180 sequential
+    //    round-trips. Resolving against this preloaded map produces the
+    //    identical end state with a constant number of queries.)
+    const [complaints, invoices, dos, ledgerParties, existingCustomers] = await Promise.all([
       prisma.complaint.findMany({
         select: { id: true, customerId: true, customerName: true, customerPhone: true, customerAddress: true },
       }),
@@ -103,7 +107,16 @@ export async function syncAllCustomers() {
         where: { partyType: "CUSTOMER" },
         select: { partyName: true },
       }),
+      prisma.customer.findMany({}),
     ]);
+
+    // First record per case-insensitive name, mirroring ensureCustomer's
+    // findFirst-by-name resolution.
+    const customersByName = new Map<string, any>();
+    for (const c of existingCustomers) {
+      const k = (c.name || "").trim().toLowerCase();
+      if (k && !customersByName.has(k)) customersByName.set(k, c);
+    }
 
     // 2. Aggregate unique customer profiles
     const customerMap = new Map<string, {
@@ -185,14 +198,66 @@ export async function syncAllCustomers() {
       }
     });
 
-    // 3. Upsert into Customer table and link relations
+    // 3. Upsert into Customer table and link relations.
+    //    Resolution mirrors ensureCustomer exactly (same fill-missing update
+    //    rules, same deterministic phone generation, same create fallback),
+    //    but reads from the preloaded map instead of one query per customer.
     for (const [_, info] of Array.from(customerMap.entries())) {
-      const cust = await ensureCustomer({
-        name: info.name,
-        phone: info.phone,
-        address: info.address,
-        notes: "Linked Customer Account",
-      });
+      const name = (info.name || "").trim();
+      const key = name.toLowerCase();
+      let cust: any = customersByName.get(key) || null;
+
+      if (cust) {
+        if ((!cust.address && info.address) || (!cust.phone && info.phone)) {
+          const updateData: any = {};
+          if (!cust.address && info.address) updateData.address = info.address;
+          if (!cust.phone && info.phone) updateData.phone = info.phone;
+          try {
+            cust = await prisma.customer.update({
+              where: { id: cust.id },
+              data: updateData,
+            });
+            customersByName.set(key, cust);
+          } catch {
+            // keep the existing record, exactly as ensureCustomer does
+          }
+        }
+      } else {
+        let phone = (info.phone || "").trim();
+        const address = (info.address || "").trim();
+        if (!phone) {
+          let hash = 0;
+          for (let i = 0; i < name.length; i++) {
+            hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+          }
+          phone = `0300-${String((hash % 9000000) + 1000000)}`;
+        }
+        try {
+          cust = await prisma.customer.create({
+            data: {
+              name,
+              phone,
+              address: address || null,
+              email: null,
+              notes: "Linked Customer Account",
+            },
+          });
+        } catch (error) {
+          const fallbackPhone = `${phone}-${Math.floor(100 + Math.random() * 900)}`;
+          cust = await prisma.customer
+            .create({
+              data: {
+                name,
+                phone: fallbackPhone,
+                address: address || null,
+                email: null,
+                notes: "Linked Customer Account",
+              },
+            })
+            .catch(() => null);
+        }
+        if (cust) customersByName.set(key, cust);
+      }
 
       if (cust) {
         // Link complaints

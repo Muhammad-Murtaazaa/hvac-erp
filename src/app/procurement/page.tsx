@@ -164,9 +164,14 @@ function ProcurementPageContent() {
     setLoading(true);
     const token = localStorage.getItem("token");
     try {
-      const vRes = await fetch("/api/procurement/vendors", { headers: { Authorization: `Bearer ${token}` } });
-      const pRes = await fetch("/api/inventory/products", { headers: { Authorization: `Bearer ${token}` } });
-      const poRes = await fetch("/api/procurement/po", { headers: { Authorization: `Bearer ${token}` } });
+      // Independent requests - run them in parallel (same data, same
+      // state updates below; only the waiting overlaps).
+      const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
+      const [vRes, pRes, poRes] = await Promise.all([
+        fetch("/api/procurement/vendors", authHeaders),
+        fetch("/api/inventory/products", authHeaders),
+        fetch("/api/procurement/po", authHeaders),
+      ]);
 
       if (vRes.ok) setVendors((await vRes.json()).vendors || []);
       if (pRes.ok) setProducts((await pRes.json()).products || []);

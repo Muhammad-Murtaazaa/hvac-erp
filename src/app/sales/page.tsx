@@ -314,15 +314,23 @@ function SalesPageContent() {
     setLoading(true);
     const token = localStorage.getItem("token");
     try {
-      const invRes = await fetch("/api/sales/invoice", { headers: { Authorization: `Bearer ${token}` } });
-      const quoRes = await fetch("/api/sales/quotations", { headers: { Authorization: `Bearer ${token}` } });
-      const doRes = await fetch("/api/sales/do", { headers: { Authorization: `Bearer ${token}` } });
-      const pRes = await fetch("/api/inventory/products", { headers: { Authorization: `Bearer ${token}` } });
-      const retRes = await fetch("/api/sales/returns", { headers: { Authorization: `Bearer ${token}` } });
-      const vrRes = await fetch("/api/procurement/vendor-return", { headers: { Authorization: `Bearer ${token}` } });
-      const vRes = await fetch("/api/procurement/vendors", { headers: { Authorization: `Bearer ${token}` } });
-      const cRes = await fetch("/api/sales/customers", { headers: { Authorization: `Bearer ${token}` } });
-      const compRes = await fetch("/api/support/complaints", { headers: { Authorization: `Bearer ${token}` } });
+      // All of these requests are independent - fire them in parallel
+      // instead of one-after-another (same requests, same data, same order
+      // of state updates below; only the waiting overlaps).
+      const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
+      const [invRes, quoRes, doRes, pRes, retRes, vrRes, vRes, cRes, compRes, taxRes, poRes] = await Promise.all([
+        fetch("/api/sales/invoice", authHeaders),
+        fetch("/api/sales/quotations", authHeaders),
+        fetch("/api/sales/do", authHeaders),
+        fetch("/api/inventory/products", authHeaders),
+        fetch("/api/sales/returns", authHeaders),
+        fetch("/api/procurement/vendor-return", authHeaders),
+        fetch("/api/procurement/vendors", authHeaders),
+        fetch("/api/sales/customers", authHeaders),
+        fetch("/api/support/complaints", authHeaders),
+        fetch("/api/sales/settings", authHeaders),
+        fetch("/api/procurement/po", authHeaders),
+      ]);
 
       if (invRes.ok) setInvoices((await invRes.json()).invoices || []);
       if (quoRes.ok) setQuotations((await quoRes.json()).quotations || []);
@@ -334,12 +342,10 @@ function SalesPageContent() {
       if (cRes.ok) setCustomers((await cRes.json()).customers || []);
       if (compRes.ok) setComplaints((await compRes.json()).complaints || []);
 
-      const taxRes = await fetch("/api/sales/settings", { headers: { Authorization: `Bearer ${token}` } });
       if (taxRes.ok) {
         setSalesTaxRate((await taxRes.json()).salesTaxRate);
       }
-      
-      const poRes = await fetch("/api/procurement/po", { headers: { Authorization: `Bearer ${token}` } });
+
       if (poRes.ok) {
         setPurchaseOrders((await poRes.json()).purchaseOrders || []);
       }
