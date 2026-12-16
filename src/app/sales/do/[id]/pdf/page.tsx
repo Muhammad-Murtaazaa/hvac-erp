@@ -129,33 +129,66 @@ export default function DeliveryOrderPdfPage() {
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 portrait;
-          margin: 0 !important;
+          margin: 9mm 10mm 12mm 10mm;
+          @bottom-center {
+            content: "Page " counter(page) " of " counter(pages);
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 9px;
+            color: #444;
+          }
         }
         @media print {
           html, body {
             margin: 0 !important;
             padding: 0 !important;
             background: #fff !important;
-            width: 100% !important;
-            height: 100% !important;
+            width: auto !important;
+            height: auto !important;
+            color: #000 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
+          * { color: #000 !important; }
           .page-container {
-            min-height: 287mm !important;
-            padding: 6mm 10mm 6mm 10mm !important;
+            display: block !important;
+            min-height: 0 !important;
+            height: auto !important;
+            width: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
             box-sizing: border-box !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
           }
-          .page-content {
-            flex: 1 0 auto !important;
-          }
+          .page-content { flex: none !important; }
           .page-footer {
-            margin-top: auto !important;
-            page-break-inside: avoid !important;
+            margin-top: 6mm !important;
             break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          .overflow-x-auto {
+            overflow: visible !important;
+            margin-bottom: 4mm !important;
+          }
+          .page-container table {
+            width: 100% !important;
+            font-size: 10.5px !important;
+            line-height: 1.25 !important;
+          }
+          .page-container thead { display: table-header-group !important; }
+          .page-container tfoot { display: table-footer-group !important; }
+          .page-container tr {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          .page-container th,
+          .page-container td { padding: 3.5px 5px !important; }
+          .keep-together {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
         }
       `}} />
@@ -411,11 +444,11 @@ export default function DeliveryOrderPdfPage() {
             <table className="w-full text-left border-collapse text-[12.5px] border-2 border-black">
               <thead>
                 <tr className="bg-slate-100 border-b-2 border-black font-bold text-black">
-                  <th className="p-2 border-r-2 border-black text-center w-16">SR#</th>
+                  <th className="p-2 border-r-2 border-black text-center w-8">SR#</th>
                   <th className="p-2 border-r-2 border-black">DESCRIPTION</th>
-                  <th className="p-2 border-r-2 border-black text-center w-24">TYPE</th>
-                  <th className="p-2 border-r-2 border-black text-right w-28">QTY</th>
-                  <th className="p-2 text-center w-28">REMARKS</th>
+                  <th className="p-2 border-r-2 border-black text-center w-14">TYPE</th>
+                  <th className="p-2 border-r-2 border-black text-right w-16">QTY</th>
+                  <th className="p-2 text-center w-24">REMARKS</th>
                 </tr>
               </thead>
               <tbody className="divide-y-2 divide-black">
@@ -450,7 +483,7 @@ export default function DeliveryOrderPdfPage() {
           </div>
 
           {/* Signatures, Receivers, and Bottom-Right QR Section */}
-          <div className="grid grid-cols-12 gap-4 text-[13px] font-bold mt-8 mb-4 items-end text-black">
+          <div className="grid grid-cols-12 gap-4 text-[13px] font-bold mt-8 mb-4 items-end text-black keep-together">
             <div className="col-span-3 flex flex-col justify-end">
               <div className="border-t-2 border-black pt-2 w-full text-black font-bold">
                 Prepared By
