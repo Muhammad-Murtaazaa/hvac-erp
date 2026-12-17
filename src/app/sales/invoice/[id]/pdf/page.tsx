@@ -131,13 +131,7 @@ export default function InvoicePdfPage() {
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 portrait;
-          margin: 9mm 10mm 12mm 10mm;
-          @bottom-center {
-            content: "Page " counter(page) " of " counter(pages);
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 9px;
-            color: #444;
-          }
+          margin: 9mm 10mm 22mm 10mm;
         }
         @media print {
           html, body {
@@ -167,7 +161,11 @@ export default function InvoicePdfPage() {
           }
           .page-content { flex: none !important; }
           .page-footer {
-            margin-top: 6mm !important;
+            position: fixed !important;
+            bottom: -12mm !important;
+            left: 0 !important;
+            right: 0 !important;
+            background: #fff !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
