@@ -127,11 +127,14 @@ export default function InvoicePdfPage() {
   const balanceDue = Math.max(0, Math.round(totalAmount - amountPaid));
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 py-8 px-4 print:bg-white print:py-0 print:px-0 print:m-0">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 py-8 px-4 print:bg-white print:py-0 print:px-0 print:m-0 print:min-h-0 print:h-auto">
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 portrait;
-          margin: 9mm 10mm 22mm 10mm;
+          /* !important + later in document than globals.css, whose
+             @page margin:0 !important otherwise wins and pushes the
+             fixed footer (bottom:-14mm) off the page entirely. */
+          margin: 9mm 10mm 22mm 10mm !important;
         }
         @media print {
           html, body {
@@ -140,9 +143,18 @@ export default function InvoicePdfPage() {
             background: #fff !important;
             width: auto !important;
             height: auto !important;
+            min-height: 0 !important;
             color: #000 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+          }
+          /* Shell + page wrappers use min-h-screen (100vh). In Chrome
+             print 100vh is the full sheet height, taller than the A4
+             content area, so the document overflowed onto a second
+             page and the table header repeated clipped at its top. */
+          .min-h-screen, .h-full {
+            min-height: 0 !important;
+            height: auto !important;
           }
           * { color: #000 !important; }
           .page-container {
@@ -162,7 +174,7 @@ export default function InvoicePdfPage() {
           .page-content { flex: none !important; }
           .page-footer {
             position: fixed !important;
-            bottom: -12mm !important;
+            bottom: -14mm !important;
             left: 0 !important;
             right: 0 !important;
             background: #fff !important;
