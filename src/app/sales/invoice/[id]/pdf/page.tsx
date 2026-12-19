@@ -134,7 +134,7 @@ export default function InvoicePdfPage() {
           /* !important + later in document than globals.css, whose
              @page margin:0 !important otherwise wins and pushes the
              fixed footer (bottom:-14mm) off the page entirely. */
-          margin: 12mm 14mm 24mm 14mm !important;
+          margin: 12mm 14mm 12mm 14mm !important;
         }
         @media print {
           html, body {
@@ -158,8 +158,9 @@ export default function InvoicePdfPage() {
           }
           * { color: #000 !important; }
           .page-container {
-            display: block !important;
-            min-height: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: calc(100vh - 26mm) !important;
             height: auto !important;
             width: 100% !important;
             max-width: none !important;
@@ -173,10 +174,8 @@ export default function InvoicePdfPage() {
           }
           .page-content { flex: none !important; }
           .page-footer {
-            position: fixed !important;
-            bottom: -16mm !important;
-            left: 0 !important;
-            right: 0 !important;
+            position: static !important;
+            margin-top: auto !important;
             background: #fff !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
