@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Printer, ArrowLeft } from "lucide-react";
+import { Printer, ArrowLeft, Download } from "lucide-react";
 import { SkeletonDocument } from "@/components/shared/SkeletonTable";
 import { parseInvoiceMetadata } from "@/lib/invoiceHelper";
 import { formatDateDisplay } from "@/lib/dateUtils";
@@ -264,11 +264,17 @@ export default function InvoicePdfPage() {
         </div>
 
         <div className="flex gap-2">
-          <button
-            onClick={() => window.print()}
+          <a
+            href={`/api/pdf?type=invoice&id=${invoiceId}&company=${selectedCompany}&download=true`}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/10"
           >
-            <Printer className="w-4 h-4" /> Print / Save PDF
+            <Download className="w-4 h-4" /> Download PDF
+          </a>
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all"
+          >
+            <Printer className="w-4 h-4" /> Print
           </button>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Printer, ArrowLeft, QrCode, Tag } from "lucide-react";
+import { Printer, ArrowLeft, QrCode, Tag, Download } from "lucide-react";
 import QRCode from "qrcode";
 import { SkeletonDocument } from "@/components/shared/SkeletonTable";
 import { formatDateDisplay } from "@/lib/dateUtils";
@@ -273,11 +273,17 @@ export default function DeliveryOrderPdfPage() {
             <Tag className="w-4 h-4" /> {stickerMode ? "Switch to Full Challan" : "Box QR Sticker Mode"}
           </button>
 
+          <a
+            href={`/api/pdf?type=do&id=${doId}&company=${selectedCompany}&download=true`}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/10"
+          >
+            <Download className="w-4 h-4" /> Download PDF
+          </a>
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/10"
+            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all"
           >
-            <Printer className="w-4 h-4" /> Print / Save as PDF
+            <Printer className="w-4 h-4" /> Print
           </button>
         </div>
       </div>

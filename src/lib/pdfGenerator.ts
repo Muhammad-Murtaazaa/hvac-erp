@@ -195,326 +195,319 @@ export function drawLetterheadFooter(doc: any, company: "TCE" | "TECAIR" | "MTS"
   }
 }
 
-export function generateInvoicePDF(invoiceData: any, companyOverride?: string): Promise<Buffer> {
+// ---------- Deterministic A4 sales-document renderer (invoice / quotation / DO) ----------
+// Server-generated PDF: fixed A4 geometry, measured row heights, repeating table
+// header, footer stamped on every page. No browser print involved.
+type SalesCompany = "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES";
+const A4 = { w: 595.28, h: 841.89, left: 42, right: 553.28, top: 34, bottom: 786 };
+const fmtN = (n: number) => Math.round(Number(n) || 0).toLocaleString("en-US");
+
+function resolveCompany(override: string | undefined, data: any, meta: any): SalesCompany {
+  const o = (override || "").toUpperCase().replace(" ", "_");
+  if (o === "GREEN_LEAVES" || o === "TECAIR" || o === "MTS" || o === "TCE") return o as SalesCompany;
+  const c = String(data?.company || meta?.company || "TCE").toUpperCase().replace(" ", "_");
+  return (["GREEN_LEAVES", "TECAIR", "MTS"].includes(c) ? c : "TCE") as SalesCompany;
+}
+
+function itemUnit(item: any): string {
+  try {
+    const extra = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
+    if (extra?.unit) return String(extra.unit);
+  } catch (e) {}
+  return item.product?.unit || item.unit || "Nos";
+}
+function itemExtras(item: any): string[] {
+  const out: string[] = [];
+  if (item.product && item.description && item.description.trim() && item.description.trim() !== item.product.name)
+    out.push(item.description.trim());
+  try {
+    const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
+    if (fields) Object.entries(fields).forEach(([k, v]) => { if (k !== "unit" && v) out.push(`${k}: ${v}`); });
+  } catch (e) {}
+  return out;
+}
+
+interface SalesDocSpec {
+  company: SalesCompany;
+  title: string;
+  numberLabel: string;
+  numberValue: string;
+  dateValue: string;
+  leftLines: string[];      // bill-to block
+  rightLines: string[];     // refs block
+  subject?: string;
+  subjectDesc?: string;
+  priced: boolean;          // invoice/quotation show rate/total columns
+  items: any[];
+  totals?: { label: string; value: string; bold?: boolean; red?: boolean }[];
+  wordsAmount?: number;
+  notes?: string;
+  signatures?: boolean;
+  qrBuffer?: Buffer | null;
+  systemNote: string;
+}
+
+function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ margin: 50, font: fontRegularPath });
+      const doc = new PDFDocument({
+        size: "A4",
+        margins: { top: A4.top, bottom: A4.h - A4.bottom, left: A4.left, right: A4.w - A4.right },
+        bufferPages: true,
+        font: fs.existsSync(fontRegularPath) ? fontRegularPath : "Helvetica",
+      });
       const chunks: Buffer[] = [];
-
-      doc.on("data", (chunk) => chunks.push(chunk));
+      doc.on("data", (c) => chunks.push(c));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
-      doc.on("error", (err) => reject(err));
+      doc.on("error", reject);
+      try { registerAppFonts(doc); } catch (e) { /* fall back to Helvetica */ }
+      const B = fs.existsSync(fontBoldPath) ? "Roboto-Bold" : "Helvetica-Bold";
+      const R = fs.existsSync(fontRegularPath) ? "Roboto-Regular" : "Helvetica";
+      const W = A4.right - A4.left;
 
-      registerAppFonts(doc);
+      const header = () => {
+        drawLetterheadHeader(doc, spec.company);
+        doc.rect(A4.left, 104, W, 21).fill("#1e293b");
+        doc.font(B).fontSize(11).fillColor("#ffffff")
+          .text(spec.title, A4.left, 109, { align: "center", width: W });
+        return 138;
+      };
 
-      const meta = parseInvoiceMetadata(invoiceData.notes, invoiceData);
-      const company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" = (companyOverride === "GREEN_LEAVES" || companyOverride === "GREEN LEAVES")
-        ? "GREEN_LEAVES"
-        : (companyOverride === "TECAIR" || companyOverride === "TCE" || companyOverride === "MTS")
-        ? companyOverride
-        : ((invoiceData as any).company === "GREEN_LEAVES" || meta.company === "GREEN_LEAVES" ? "GREEN_LEAVES" : (invoiceData as any).company === "TECAIR" || meta.company === "TECAIR" ? "TECAIR" : (invoiceData as any).company === "MTS" || meta.company === "MTS" ? "MTS" : "TCE");
+      let y = header();
 
-      // Draw Company Letterhead Header
-      drawLetterheadHeader(doc, company);
+      // Meta blocks (measured heights, no fixed-step overlap)
+      doc.font(B).fontSize(12.5).fillColor("#111827")
+        .text(`${spec.numberLabel}: ${spec.numberValue}`, A4.left, y, { width: 320 });
+      doc.font(R).fontSize(9.5).fillColor("#374151")
+        .text(`Date: ${spec.dateValue}`, 380, y + 1, { width: W - 338, align: "right" });
+      y += 20;
+      const leftW = 320, rightX = 380, rightW = W - 338;
+      let ly = y, ry = y;
+      doc.font(R).fontSize(9.5).fillColor("#374151");
+      spec.leftLines.forEach((line, i) => {
+        doc.font(i === 0 ? B : R).fillColor(i === 0 ? "#111827" : "#374151");
+        doc.text(line, A4.left, ly, { width: leftW });
+        ly += doc.heightOfString(line, { width: leftW }) + 2.5;
+      });
+      doc.font(R).fontSize(9.5).fillColor("#374151");
+      spec.rightLines.forEach((line) => {
+        doc.text(line, rightX, ry, { width: rightW, align: "right" });
+        ry += doc.heightOfString(line, { width: rightW }) + 2.5;
+      });
+      if (spec.qrBuffer) {
+        try {
+          doc.image(spec.qrBuffer, A4.right - 68, Math.max(ry, y) + 4, { width: 68 });
+          doc.font(R).fontSize(6.5).fillColor("#6b7280")
+            .text("Scan to Confirm Receipt", A4.right - 80, Math.max(ry, y) + 76, { width: 80, align: "center" });
+          ry = Math.max(ry, y) + 92;
+        } catch (e) {}
+      }
+      y = Math.max(ly, ry) + 8;
 
-      // Title Banner
-      doc.rect(50, 102, 500, 20).fill("#1e293b"); // dark slate header
-      doc.font("Roboto-Bold").fontSize(11).fillColor("#ffffff").text("BILLING INVOICE", 50, 107, { align: "center", width: 500 });
-
-      // Info metadata block
-      doc.font("Roboto-Bold").fontSize(13).fillColor("#1f2937").text(`INVOICE: ${invoiceData.invoiceNumber}`, 50, 130);
-      doc.font("Roboto-Regular").fontSize(9.5).fillColor("#4b5563");
-      const siteVal = (meta.site || invoiceData.site || invoiceData.deliveryOrder?.deliveryAddress || "").trim();
-      let leftY = 148;
-      doc.text(`Date: ${formatDateDisplay(invoiceData.date, "en-GB")}`, 50, leftY);
-      leftY += 14;
-      doc.text(`Client Name: ${invoiceData.clientName}`, 50, leftY);
-      leftY += 14;
-      const custAddr = invoiceData.customer?.address || invoiceData.clientAddress;
-      if (custAddr) {
-        doc.text(`Customer Address: ${custAddr}`, 50, leftY, { width: 280 });
-        leftY += 14;
-      }
-      if (invoiceData.clientPhone) {
-        doc.text(`Client Phone: ${invoiceData.clientPhone}`, 50, leftY);
-        leftY += 14;
-      }
-      if (siteVal) {
-        doc.text(`Delivery / Site Address: ${siteVal}`, 50, leftY, { width: 280 });
-        leftY += 18;
-      }
-
-      let rightY = 148;
-      const effectivePoNumber = invoiceData.poNumber || meta.poNumber || invoiceData.deliveryOrder?.poNumber;
-      if (effectivePoNumber) {
-        doc.text(`Ref PO Number: ${effectivePoNumber}`, 340, rightY);
-        rightY += 14;
-      }
-      if (invoiceData.deliveryOrder) {
-        doc.text(`Ref Delivery Order: ${invoiceData.deliveryOrder.doNumber}`, 340, rightY);
-        rightY += 14;
-      }
-      if (invoiceData.complaint) {
-        doc.text(`Ref Support Ticket: ${invoiceData.complaint.complaintNumber}`, 340, rightY);
-        rightY += 14;
-      }
-      if (company === "TCE") {
-        doc.text(`NTN: G535752  |  STRN: 3277876376780`, 340, rightY);
-        rightY += 14;
-      }
-
-      // Subject Block
-      let y = Math.max(220, leftY + 12, rightY + 12);
-      if (invoiceData.subjectHeading) {
-        doc.font("Roboto-Bold").fontSize(11).fillColor("#1f2937").text(`Subject: ${invoiceData.subjectHeading}`, 50, y);
-        y += 15;
-        if (invoiceData.subjectDescription) {
-          doc.font("Roboto-Regular").fontSize(9).fillColor("#4b5563").text(invoiceData.subjectDescription, 50, y, { width: 500 });
-          const textHeight = doc.heightOfString(invoiceData.subjectDescription, { width: 500 });
-          y += textHeight + 15;
-        } else {
-          y += 15;
+      if (spec.subject) {
+        doc.font(B).fontSize(10.5).fillColor("#111827").text(`Subject: ${spec.subject}`, A4.left, y, { width: W });
+        y += doc.heightOfString(`Subject: ${spec.subject}`, { width: W }) + 4;
+        if (spec.subjectDesc) {
+          doc.font(R).fontSize(9).fillColor("#4b5563").text(spec.subjectDesc, A4.left, y, { width: W });
+          y += doc.heightOfString(spec.subjectDesc, { width: W }) + 8;
         }
       }
 
-      // Table columns header
-      doc.font("Roboto-Bold").fontSize(10).fillColor("#1e3a8a");
-      doc.text("Description", 50, y);
-      doc.text("Qty", 300, y, { width: 50, align: "right" });
-      doc.text("Price (PKR)", 380, y, { width: 80, align: "right" });
-      doc.text("Total (PKR)", 475, y, { width: 75, align: "right" });
+      // Table geometry
+      const cols = spec.priced
+        ? [
+            { key: "sr", label: "SrNo", w: 30, align: "center" as const },
+            { key: "code", label: "Code", w: 58, align: "left" as const },
+            { key: "name", label: "Product / Service Name", w: 205, align: "left" as const },
+            { key: "unit", label: "Unit", w: 36, align: "center" as const },
+            { key: "qty", label: "Quantity", w: 52, align: "right" as const },
+            { key: "rate", label: "Rate", w: 58, align: "right" as const },
+            { key: "total", label: "Total Value", w: 72.28, align: "right" as const },
+          ]
+        : [
+            { key: "sr", label: "SrNo", w: 36, align: "center" as const },
+            { key: "code", label: "Code", w: 80, align: "left" as const },
+            { key: "name", label: "Product / Service Name", w: 285.28, align: "left" as const },
+            { key: "unit", label: "Unit", w: 50, align: "center" as const },
+            { key: "qty", label: "Quantity", w: 60, align: "right" as const },
+          ];
+      const colX: number[] = [];
+      cols.reduce((x, c) => { colX.push(x); return x + c.w; }, A4.left);
 
-      // Table line
-      doc.moveTo(50, y + 15).lineTo(550, y + 15).strokeColor("#1e3a8a").stroke();
-      y += 25;
+      const tableHeader = (yy: number) => {
+        doc.rect(A4.left, yy, W, 20).fill("#e8edf5");
+        doc.font(B).fontSize(8.5).fillColor("#1e3a8a");
+        cols.forEach((c, i) =>
+          doc.text(c.label, colX[i] + 4, yy + 5.5, { width: c.w - 8, align: c.align }));
+        doc.rect(A4.left, yy, W, 20).strokeColor("#94a3b8").lineWidth(0.6).stroke();
+        return yy + 20;
+      };
+      const newPage = () => { doc.addPage(); return tableHeader(header()); };
 
-      doc.font("Roboto-Regular").fillColor("#1f2937");
-      invoiceData.lineItems.forEach((item: any) => {
-        const desc = item.product ? `[${item.product.sku}] ${item.product.name}` : (item.description || "Service Item");
-        
-        doc.fontSize(10).text(desc, 50, y, { width: 240 });
-        doc.text(String(item.quantity), 300, y, { width: 50, align: "right" });
-        doc.text(Math.round(Number(item.salesPrice)).toLocaleString("en-US"), 380, y, { width: 80, align: "right" });
-        const lineTotal = Math.round(item.quantity * Number(item.salesPrice));
-        doc.text(lineTotal.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-        
-        y += 20;
+      y = tableHeader(y + 4);
+      spec.items.forEach((item: any, idx: number) => {
+        const name = item.product?.name || item.description || "Service Item";
+        const extras = itemExtras(item);
+        const nameCol = cols.find((c) => c.key === "name")!;
+        doc.font(R).fontSize(9);
+        let rowH = doc.heightOfString(name, { width: nameCol.w - 8 });
+        doc.font(R).fontSize(8);
+        extras.forEach((e) => { rowH += doc.heightOfString(e, { width: nameCol.w - 8 }) + 1.5; });
+        const codeCol = cols.find((c) => c.key === "code")!;
+        rowH = Math.max(rowH, doc.heightOfString(item.product?.sku || item.code || "-", { width: codeCol.w - 8 }));
+        rowH = Math.max(rowH + 9, 21);
+        if (y + rowH > A4.bottom) y = newPage();
 
-        if (item.extraFields) {
-          try {
-            const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
-            if (fields && Object.keys(fields).length > 0) {
-              Object.entries(fields).forEach(([key, val]) => {
-                if (key === "unit") return;
-                doc.fontSize(8).fillColor("#6b7280").text(`  • ${key}: ${val}`, 60, y);
-                y += 12;
-              });
-              doc.fillColor("#1f2937");
-            }
-          } catch (e) {}
-        }
+        const cells: Record<string, string> = {
+          sr: String(idx + 1),
+          code: item.product?.sku || item.code || "-",
+          name,
+          unit: itemUnit(item),
+          qty: String(item.quantity ?? ""),
+          rate: fmtN(item.salesPrice),
+          total: fmtN(Number(item.quantity || 0) * Number(item.salesPrice || 0)),
+        };
+        if (idx % 2 === 1) doc.rect(A4.left, y, W, rowH).fill("#f8fafc");
+        cols.forEach((c, i) => {
+          doc.font(c.key === "total" || c.key === "qty" ? B : R).fontSize(c.key === "code" ? 8 : 9).fillColor("#111827");
+          if (c.key === "name") {
+            doc.text(name, colX[i] + 4, y + 4.5, { width: c.w - 8 });
+            let ey = y + 4.5 + doc.heightOfString(name, { width: c.w - 8 }) + 1.5;
+            doc.font(R).fontSize(8).fillColor("#6b7280");
+            extras.forEach((e) => {
+              doc.text(e, colX[i] + 4, ey, { width: c.w - 8 });
+              ey += doc.heightOfString(e, { width: c.w - 8 }) + 1.5;
+            });
+          } else {
+            doc.text(cells[c.key], colX[i] + 4, y + 4.5, { width: c.w - 8, align: c.align });
+          }
+        });
+        doc.rect(A4.left, y, W, rowH).strokeColor("#cbd5e1").lineWidth(0.5).stroke();
+        y += rowH;
       });
 
-      // Bottom Totals Line
-      doc.moveTo(50, y + 5).lineTo(550, y + 5).strokeColor("#e5e7eb").stroke();
-      y += 20;
-
-      // const meta is already parsed above
-      const subtotal = meta.subtotalAmount;
-      const discountAmount = meta.discountAmount;
-      const taxableAmount = Math.max(0, subtotal - discountAmount);
-      const taxAmount = meta.taxAmount;
-      const computedTaxRate = meta.taxRate;
-      const totalAmount = meta.totalAmount;
-      const amountPaid = Math.round(Number(invoiceData.amountPaid || 0));
-      const balance = Math.round(totalAmount - amountPaid);
-
-      // Print Totals
-      doc.fontSize(10).fillColor("#4b5563");
-      doc.text("Subtotal:", 320, y, { width: 140, align: "right" });
-      doc.text(subtotal.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-
-      if (discountAmount > 0) {
-        y += 18;
-        doc.fillColor("#b91c1c").text(`Discount (${meta.discountType === "PERCENTAGE" ? `${meta.discountPercent}%` : "Flat"}):`, 320, y, { width: 140, align: "right" });
-        doc.text(`-${discountAmount.toLocaleString("en-US")}`, 475, y, { width: 75, align: "right" });
-        doc.fillColor("#4b5563");
+      // Totals + words + notes kept together where possible
+      const totals = spec.totals || [];
+      const words = spec.wordsAmount != null
+        ? `Total in Words: ${numberToWords(spec.wordsAmount).replace(/ only$/, "")} Only` : "";
+      doc.font(B).fontSize(9.5);
+      const wordsH = words ? doc.heightOfString(words, { width: W }) + 10 : 0;
+      const blockH = totals.length * 17 + wordsH + 26;
+      if (y + blockH > A4.bottom) { doc.addPage(); y = header(); }
+      y += 10;
+      totals.forEach((t) => {
+        doc.font(t.bold ? B : R).fontSize(t.bold ? 10.5 : 9.5)
+          .fillColor(t.red ? "#b91c1c" : "#111827");
+        doc.text(t.label, 330, y, { width: 140, align: "right" });
+        doc.text(t.value, 478, y, { width: A4.right - 478, align: "right" });
+        y += 17;
+      });
+      if (words) {
+        y += 4;
+        doc.moveTo(A4.left, y).lineTo(A4.right, y).strokeColor("#94a3b8").lineWidth(0.6).stroke();
+        y += 6;
+        doc.font(B).fontSize(9.5).fillColor("#111827").text(words, A4.left, y, { width: W });
+        y += doc.heightOfString(words, { width: W }) + 4;
       }
-
-      if (taxAmount > 0) {
-        y += 18;
-        doc.text(`Sales Tax (${computedTaxRate}%):`, 320, y, { width: 140, align: "right" });
-        doc.text(taxAmount.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-      }
-
+      doc.font(R).fontSize(8.5).fillColor("#4b5563")
+        .text(spec.systemNote, A4.left, y + 2, { width: W, align: "center" });
       y += 18;
-      doc.font("Roboto-Bold").fontSize(10).fillColor("#1f2937");
-      doc.text("Total Invoice Amount:", 320, y, { width: 140, align: "right" });
-      doc.text(totalAmount.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
 
-      if (amountPaid > 0) {
-        y += 18;
-        doc.font("Roboto-Regular").fontSize(10).fillColor("#4b5563");
-        doc.text("Received Payment:", 320, y, { width: 140, align: "right" });
-        doc.text(amountPaid.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-
-        y += 18;
-        doc.font("Roboto-Bold").fontSize(11).fillColor("#b91c1c").text("Balance Due (PKR):", 320, y, { width: 140, align: "right" });
-        doc.text(balance.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
+      if (spec.notes) {
+        if (y + 40 > A4.bottom) { doc.addPage(); y = header(); }
+        doc.font(B).fontSize(9.5).fillColor("#111827").text("Notes / Terms:", A4.left, y);
+        y += 14;
+        doc.font(R).fontSize(9).fillColor("#374151").text(spec.notes, A4.left, y, { width: W });
+        y += doc.heightOfString(spec.notes, { width: W }) + 10;
+      }
+      if (spec.signatures) {
+        if (y + 70 > A4.bottom) { doc.addPage(); y = header(); }
+        y += 26;
+        doc.font(R).fontSize(9.5).fillColor("#111827");
+        doc.text("Dispatched By: ___________________", A4.left, y);
+        doc.text("Customer Signature: ___________________", 330, y);
       }
 
-      if (meta.userNotes) {
-        y += 30;
-        doc.font("Roboto-Bold").fontSize(10).fillColor("#1f2937").text("Notes:", 50, y);
-        y += 15;
-        doc.font("Roboto-Regular").fontSize(9).fillColor("#4b5563").text(meta.userNotes, 50, y, { width: 500 });
+      // Footer stamped on every page (inside reserved bottom margin)
+      const range = doc.bufferedPageRange();
+      for (let i = 0; i < range.count; i++) {
+        doc.switchToPage(range.start + i);
+        doc.page.margins.bottom = 0;
+        if (spec.company !== "MTS") drawLetterheadFooter(doc, spec.company, 798);
+        doc.font(R).fontSize(7.5).fillColor("#64748b")
+          .text(`Page ${i + 1} of ${range.count}`, A4.right - 90, 822, { width: 90, align: "right", lineBreak: false });
       }
-
-      // Draw Letterhead Footer
-      drawLetterheadFooter(doc, company, 742);
-
       doc.end();
-    } catch (err) {
-      reject(err);
-    }
+    } catch (err) { reject(err); }
   });
 }
 
-export function generateDeliveryOrderPDF(doData: any, baseUrlOverride?: string, companyOverride?: string): Promise<Buffer> {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const doc = new PDFDocument({ margin: 50, font: fontRegularPath });
-      const chunks: Buffer[] = [];
+export function generateInvoicePDF(invoiceData: any, companyOverride?: string): Promise<Buffer> {
+  const meta = parseInvoiceMetadata(invoiceData.notes, invoiceData);
+  const company = resolveCompany(companyOverride, invoiceData, meta);
+  const siteVal = (meta.site || invoiceData.site || invoiceData.deliveryOrder?.deliveryAddress || "").trim();
+  const left = [`Bill To: ${invoiceData.clientName || invoiceData.customer?.name || "Customer"}`];
+  const addr = invoiceData.customer?.address || invoiceData.clientAddress;
+  if (addr) left.push(`Customer Address: ${addr}`);
+  const phone = invoiceData.clientPhone || invoiceData.customer?.phone;
+  if (phone) left.push(`Phone: ${phone}`);
+  if (siteVal) left.push(`Delivery / Site Address: ${siteVal}`);
+  const right: string[] = [];
+  const po = invoiceData.poNumber || meta.poNumber || invoiceData.deliveryOrder?.poNumber;
+  if (po) right.push(`Ref PO Number: ${po}`);
+  if (invoiceData.deliveryOrder?.doNumber) right.push(`Ref Delivery Order: ${invoiceData.deliveryOrder.doNumber}`);
+  if (invoiceData.complaint?.complaintNumber) right.push(`Ref Support Ticket: ${invoiceData.complaint.complaintNumber}`);
+  const totals: SalesDocSpec["totals"] = [{ label: "Sub Total:", value: fmtN(meta.subtotalAmount) }];
+  if (meta.discountAmount > 0) totals.push({ label: `Discount (${meta.discountType === "PERCENTAGE" ? meta.discountPercent + "%" : "Flat"}):`, value: "-" + fmtN(meta.discountAmount), red: true });
+  if (meta.taxAmount > 0) totals.push({ label: `Sales Tax (${meta.taxRate}%):`, value: fmtN(meta.taxAmount) });
+  totals.push({ label: "Total:", value: "Rs. " + fmtN(meta.totalAmount), bold: true });
+  const paid = Math.round(Number(invoiceData.amountPaid || 0));
+  if (paid > 0) {
+    totals.push({ label: "Received Payment:", value: fmtN(paid) });
+    totals.push({ label: "Balance Due (PKR):", value: fmtN(meta.totalAmount - paid), bold: true, red: true });
+  }
+  return renderSalesDoc({
+    company, title: "BILLING INVOICE", numberLabel: "Invoice No.",
+    numberValue: String(invoiceData.invoiceNumber || invoiceData.id),
+    dateValue: formatDateDisplay(invoiceData.date, "en-GB"),
+    leftLines: left, rightLines: right,
+    subject: invoiceData.subjectHeading || undefined,
+    subjectDesc: invoiceData.subjectDescription || undefined,
+    priced: true, items: invoiceData.lineItems || [], totals,
+    wordsAmount: meta.totalAmount, notes: meta.userNotes || undefined,
+    systemNote: "This is a system generated invoice and does not require any signatures.",
+  });
+}
 
-      doc.on("data", (chunk) => chunks.push(chunk));
-      doc.on("end", () => resolve(Buffer.concat(chunks)));
-      doc.on("error", (err) => reject(err));
-
-      registerAppFonts(doc);
-
-      const doMeta = parseDoMetadata(doData.notes, doData);
-      const company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" = (companyOverride === "GREEN_LEAVES" || companyOverride === "GREEN LEAVES")
-        ? "GREEN_LEAVES"
-        : (companyOverride === "TECAIR" || companyOverride === "TCE" || companyOverride === "MTS")
-        ? companyOverride
-        : ((doData as any).company === "GREEN_LEAVES" || doMeta.company === "GREEN_LEAVES" ? "GREEN_LEAVES" : (doData as any).company === "TECAIR" || doMeta.company === "TECAIR" ? "TECAIR" : (doData as any).company === "MTS" || doMeta.company === "MTS" ? "MTS" : "TCE");
-
-      // Draw Company Letterhead Header
-      drawLetterheadHeader(doc, company);
-
-      // Title Banner
-      doc.rect(50, 102, 500, 20).fill("#065f46"); // emerald header
-      doc.font("Roboto-Bold").fontSize(11).fillColor("#ffffff").text("DELIVERY ORDER / DISPATCH CHALLAN", 50, 107, { align: "center", width: 500 });
-
-      // Info metadata block
-      const formattedDN = formatDnNumber(doData.doNumber, company);
-      doc.font("Roboto-Bold").fontSize(13).fillColor("#1f2937").text(`DN NUMBER: ${formattedDN}`, 50, 130);
-      doc.font("Roboto-Regular").fontSize(9.5).fillColor("#4b5563");
-      let leftY = 148;
-      doc.text(`Date: ${formatDateDisplay(doData.date, "en-GB")}`, 50, leftY);
-      leftY += 14;
-      doc.text(`Client Name: ${doData.clientName}`, 50, leftY);
-      leftY += 14;
-      const doCustAddr = doData.customer?.address || doData.clientAddress;
-      if (doCustAddr) {
-        doc.text(`Customer Address: ${doCustAddr}`, 50, leftY, { width: 280 });
-        leftY += 14;
-      }
-      if (doData.clientPhone) {
-        doc.text(`Client Phone: ${doData.clientPhone}`, 50, leftY);
-        leftY += 14;
-      }
-      if (doData.deliveryAddress) {
-        doc.text(`Delivery Address: ${doData.deliveryAddress}`, 50, leftY, { width: 280 });
-        leftY += 18;
-      }
-
-      doc.text(`DO Status: ${doData.status}`, 340, 148);
-      if (doData.poNumber) {
-        doc.text(`Ref PO Number: ${doData.poNumber}`, 340, 162);
-      }
-      if (doData.vehicle) {
-        doc.text(`Vehicle / Transport: ${doData.vehicle}`, 340, 176);
-      }
-
-      // Generate and embed QR code
-      try {
-        const rawHost = baseUrlOverride || process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
-        let baseUrl = rawHost ? (rawHost.startsWith("http") ? rawHost : `https://${rawHost}`) : "";
-        if (!baseUrl && typeof window !== "undefined") {
-          baseUrl = window.location.origin;
-        }
-        const confirmUrl = baseUrl ? `${baseUrl}/delivery/confirm/${doData.id}` : `/delivery/confirm/${doData.id}`;
-        
-        const qrBuffer = await QRCode.toBuffer(confirmUrl, {
-          errorCorrectionLevel: "H",
-          margin: 1,
-          width: 75,
-          color: { dark: "#0f172a", light: "#ffffff" },
-        });
-        doc.image(qrBuffer, 470, 130, { width: 68 });
-        doc.fontSize(6.5).fillColor("#6b7280").text("Scan to Confirm Receipt", 450, 202, { width: 105, align: "center" });
-      } catch (qrErr) {
-        console.warn("Could not embed QR code on DO PDF", qrErr);
-      }
-
-      let y = 230;
-      let notesText = doData.notes || "";
-      if (doData.invoices && doData.invoices.length > 0) {
-        const invNotes = doData.invoices.map((inv: any) => inv.notes).filter(Boolean).join("\n");
-        if (invNotes) {
-          notesText = notesText ? `${notesText}\nInvoice Notes:\n${invNotes}` : invNotes;
-        }
-      }
-      if (notesText) {
-        doc.fontSize(10).fillColor("#4b5563").text(`Driver/Notes: ${notesText}`, 50, 200, { width: 500 });
-        const notesHeight = doc.heightOfString(`Driver/Notes: ${notesText}`, { width: 500 });
-        y = 200 + notesHeight + 20;
-      }
-
-      doc.font("Roboto-Bold").fontSize(10).fillColor("#047857");
-      doc.text("Catalog/Service Description", 50, y);
-      doc.text("Quantity Out", 450, y, { width: 100, align: "right" });
-
-      doc.moveTo(50, y + 15).lineTo(550, y + 15).strokeColor("#047857").stroke();
-      y += 25;
-
-      doc.font("Roboto-Regular").fillColor("#1f2937");
-      doData.lineItems.forEach((item: any) => {
-        const desc = item.product ? `[${item.product.sku}] ${item.product.name}` : (item.description || "Custom Service");
-        doc.fontSize(10).text(desc, 50, y, { width: 380 });
-        doc.text(String(item.quantity), 450, y, { width: 100, align: "right" });
-        y += 20;
-
-        if (item.extraFields) {
-          try {
-            const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
-            if (fields && Object.keys(fields).length > 0) {
-              Object.entries(fields).forEach(([key, val]) => {
-                if (key === "unit") return;
-                doc.fontSize(8).fillColor("#6b7280").text(`  • ${key}: ${val}`, 60, y);
-                y += 12;
-              });
-              doc.fillColor("#1f2937");
-            }
-          } catch (e) {}
-        }
-      });
-
-      doc.moveTo(50, y + 5).lineTo(550, y + 5).strokeColor("#e5e7eb").stroke();
-      y += 30;
-
-      // Customer acknowledgment area
-      doc.fontSize(10).text("Signatures:", 50, y);
-      doc.fontSize(9).text("Dispatched By: ___________________", 50, y + 40);
-      doc.text("Customer Signature: ___________________", 350, y + 40);
-
-      drawLetterheadFooter(doc, company, 742);
-
-      doc.end();
-    } catch (err) {
-      reject(err);
-    }
+export async function generateDeliveryOrderPDF(doData: any, baseUrlOverride?: string, companyOverride?: string): Promise<Buffer> {
+  const doMeta = parseDoMetadata(doData.notes, doData);
+  const company = resolveCompany(companyOverride, doData, doMeta);
+  const left = [`Deliver To: ${doData.clientName || doData.customer?.name || "Customer"}`];
+  const addr = doData.customer?.address || doData.clientAddress;
+  if (addr) left.push(`Customer Address: ${addr}`);
+  const phone = doData.clientPhone || doData.customer?.phone;
+  if (phone) left.push(`Phone: ${phone}`);
+  if (doData.deliveryAddress) left.push(`Delivery Address: ${doData.deliveryAddress}`);
+  const right: string[] = [];
+  if (doData.status) right.push(`DO Status: ${doData.status}`);
+  if (doData.poNumber) right.push(`Ref PO Number: ${doData.poNumber}`);
+  if (doData.vehicle) right.push(`Vehicle / Transport: ${doData.vehicle}`);
+  let qrBuffer: Buffer | null = null;
+  try {
+    const rawHost = baseUrlOverride || process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
+    const baseUrl = rawHost ? (rawHost.startsWith("http") ? rawHost : `https://${rawHost}`) : "";
+    const confirmUrl = baseUrl ? `${baseUrl}/delivery/confirm/${doData.id}` : `/delivery/confirm/${doData.id}`;
+    qrBuffer = await QRCode.toBuffer(confirmUrl, { errorCorrectionLevel: "H", margin: 1, width: 140, color: { dark: "#0f172a", light: "#ffffff" } });
+  } catch (e) {}
+  const notes = [doMeta.userNotes, doData.driverNotes].filter(Boolean).join("\n") || undefined;
+  return renderSalesDoc({
+    company, title: "DELIVERY ORDER / DISPATCH CHALLAN", numberLabel: "DN Number",
+    numberValue: formatDnNumber(doData.doNumber, company) || String(doData.doNumber || doData.id),
+    dateValue: formatDateDisplay(doData.date, "en-GB"),
+    leftLines: left, rightLines: right,
+    priced: false, items: doData.lineItems || [], notes,
+    signatures: true, qrBuffer,
+    systemNote: "This is a system generated delivery order.",
   });
 }
 
@@ -1650,153 +1643,30 @@ export function generateMonthlySalarySheetPDF(data: { month: number; year: numbe
 }
 
 export function generateQuotationPDF(quotationData: any, companyOverride?: string): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    try {
-      const doc = new PDFDocument({ margin: 50, font: fontRegularPath });
-      const chunks: Buffer[] = [];
-
-      doc.on("data", (chunk) => chunks.push(chunk));
-      doc.on("end", () => resolve(Buffer.concat(chunks)));
-      doc.on("error", (err) => reject(err));
-
-      registerAppFonts(doc);
-
-      const meta = parseInvoiceMetadata(quotationData.notes, quotationData);
-      const company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES" = (companyOverride === "GREEN_LEAVES" || companyOverride === "GREEN LEAVES")
-        ? "GREEN_LEAVES"
-        : (companyOverride === "TECAIR" || companyOverride === "TCE" || companyOverride === "MTS")
-        ? companyOverride
-        : ((quotationData as any).company === "GREEN_LEAVES" || meta.company === "GREEN_LEAVES" ? "GREEN_LEAVES" : (quotationData as any).company === "TECAIR" || meta.company === "TECAIR" ? "TECAIR" : (quotationData as any).company === "MTS" || meta.company === "MTS" ? "MTS" : "TCE");
-
-      // Draw Company Letterhead Header
-      drawLetterheadHeader(doc, company);
-
-      // Title Banner
-      doc.rect(50, 102, 500, 20).fill("#1e293b"); // dark slate header
-      doc.font("Roboto-Bold").fontSize(11).fillColor("#ffffff").text("PRICE QUOTATION / ESTIMATE", 50, 107, { align: "center", width: 500 });
-
-      // Info metadata block
-      doc.font("Roboto-Bold").fontSize(13).fillColor("#1f2937").text(`QUOTATION: ${quotationData.quotationNumber}`, 50, 130);
-      doc.font("Roboto-Regular").fontSize(9.5).fillColor("#4b5563");
-      doc.text(`Date: ${formatDateDisplay(quotationData.date, "en-GB")}`, 50, 148);
-      doc.text(`Client Name: ${quotationData.clientName}`, 50, 162);
-      if (quotationData.clientPhone) doc.text(`Client Phone: ${quotationData.clientPhone}`, 50, 176);
-      if (quotationData.clientAddress) doc.text(`Client Address: ${quotationData.clientAddress}`, 50, 190, { width: 280 });
-
-      if (quotationData.validUntil) {
-        doc.text(`Valid Until: ${formatDateDisplay(quotationData.validUntil, "en-GB")}`, 340, 148);
-      }
-      doc.text(`Status: ${quotationData.status || "DRAFT"}`, 340, 162);
-      if (company === "TCE") {
-        doc.text(`NTN: G535752  |  STRN: 3277876376780`, 340, 176);
-      }
-
-      // Subject Block
-      let y = 220;
-      if (quotationData.subjectHeading) {
-        doc.font("Roboto-Bold").fontSize(11).fillColor("#1f2937").text(`Subject: ${quotationData.subjectHeading}`, 50, y);
-        y += 15;
-        if (quotationData.subjectDescription) {
-          doc.font("Roboto-Regular").fontSize(9).fillColor("#4b5563").text(quotationData.subjectDescription, 50, y, { width: 500 });
-          const textHeight = doc.heightOfString(quotationData.subjectDescription, { width: 500 });
-          y += textHeight + 15;
-        } else {
-          y += 15;
-        }
-      }
-
-      // Table columns header
-      doc.font("Roboto-Bold").fontSize(10).fillColor("#1e3a8a");
-      doc.text("Description", 50, y);
-      doc.text("Qty", 300, y, { width: 50, align: "right" });
-      doc.text("Price (PKR)", 380, y, { width: 80, align: "right" });
-      doc.text("Total (PKR)", 475, y, { width: 75, align: "right" });
-
-      // Table line
-      doc.moveTo(50, y + 15).lineTo(550, y + 15).strokeColor("#1e3a8a").stroke();
-      y += 25;
-
-      doc.font("Roboto-Regular").fillColor("#1f2937");
-      (quotationData.lineItems || []).forEach((item: any) => {
-        const desc = item.product ? `[${item.product.sku}] ${item.product.name}` : (item.description || "Service Item");
-        
-        doc.fontSize(10).text(desc, 50, y, { width: 240 });
-        doc.text(String(item.quantity), 300, y, { width: 50, align: "right" });
-        doc.text(Math.round(Number(item.salesPrice)).toLocaleString("en-US"), 380, y, { width: 80, align: "right" });
-        const lineTotal = Math.round(item.quantity * Number(item.salesPrice));
-        doc.text(lineTotal.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-        
-        y += 20;
-
-        if (item.product && item.description && item.description.trim() && item.description.trim() !== item.product.name) {
-          doc.fontSize(8).fillColor("#6b7280").text(`  • Scope: ${item.description.trim()}`, 50, y, { width: 240 });
-          doc.fillColor("#1f2937");
-          y += 12;
-        }
-
-        if (item.extraFields) {
-          try {
-            const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
-            if (fields && Object.keys(fields).length > 0) {
-              Object.entries(fields).forEach(([key, val]) => {
-                if (key === "unit") return;
-                doc.fontSize(8).fillColor("#6b7280").text(`  • ${key}: ${val}`, 60, y);
-                y += 12;
-              });
-              doc.fillColor("#1f2937");
-            }
-          } catch (e) {}
-        }
-      });
-
-      // Bottom Totals Line
-      doc.moveTo(50, y + 5).lineTo(550, y + 5).strokeColor("#e5e7eb").stroke();
-      y += 20;
-
-      const subtotal = meta.subtotalAmount;
-      const discountAmount = meta.discountAmount;
-      const taxableAmount = Math.max(0, subtotal - discountAmount);
-      const taxAmount = meta.taxAmount;
-      const computedTaxRate = meta.taxRate;
-      const totalAmount = meta.totalAmount;
-
-      // Print Totals
-      doc.fontSize(10).fillColor("#4b5563");
-      doc.text("Subtotal:", 320, y, { width: 140, align: "right" });
-      doc.text(subtotal.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-
-      if (discountAmount > 0) {
-        y += 18;
-        doc.fillColor("#b91c1c").text(`Discount (${meta.discountType === "PERCENTAGE" ? `${meta.discountPercent}%` : "Flat"}):`, 320, y, { width: 140, align: "right" });
-        doc.text(`-${discountAmount.toLocaleString("en-US")}`, 475, y, { width: 75, align: "right" });
-        doc.fillColor("#4b5563");
-      }
-
-      if (taxAmount > 0) {
-        y += 18;
-        doc.text(`Sales Tax (${computedTaxRate}%):`, 320, y, { width: 140, align: "right" });
-        doc.text(taxAmount.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-      }
-
-      y += 18;
-      doc.font("Roboto-Bold").fontSize(11).fillColor("#1f2937");
-      doc.text("Estimated Total (PKR):", 320, y, { width: 140, align: "right" });
-      doc.text(totalAmount.toLocaleString("en-US"), 475, y, { width: 75, align: "right" });
-
-      if (meta.userNotes) {
-        y += 30;
-        doc.font("Roboto-Bold").fontSize(10).fillColor("#1f2937").text("Notes / Terms:", 50, y);
-        y += 15;
-        doc.font("Roboto-Regular").fontSize(9).fillColor("#4b5563").text(meta.userNotes, 50, y, { width: 500 });
-      }
-
-      // Draw Letterhead Footer
-      drawLetterheadFooter(doc, company, 742);
-
-      doc.end();
-    } catch (err) {
-      reject(err);
-    }
+  const meta = parseInvoiceMetadata(quotationData.notes, quotationData);
+  const company = resolveCompany(companyOverride, quotationData, meta);
+  const left = [`Prepared For: ${quotationData.clientName || quotationData.customer?.name || "Customer"}`];
+  const addr = quotationData.customer?.address || quotationData.clientAddress;
+  if (addr) left.push(`Customer Address: ${addr}`);
+  const phone = quotationData.clientPhone || quotationData.customer?.phone;
+  if (phone) left.push(`Phone: ${phone}`);
+  const right: string[] = [];
+  if (quotationData.validUntil) right.push(`Valid Until: ${formatDateDisplay(quotationData.validUntil, "en-GB")}`);
+  if (quotationData.status) right.push(`Status: ${quotationData.status}`);
+  const totals: SalesDocSpec["totals"] = [{ label: "Sub Total:", value: fmtN(meta.subtotalAmount) }];
+  if (meta.discountAmount > 0) totals.push({ label: `Discount (${meta.discountType === "PERCENTAGE" ? meta.discountPercent + "%" : "Flat"}):`, value: "-" + fmtN(meta.discountAmount), red: true });
+  if (meta.taxAmount > 0) totals.push({ label: `Sales Tax (${meta.taxRate}%):`, value: fmtN(meta.taxAmount) });
+  totals.push({ label: "Estimated Total:", value: "Rs. " + fmtN(meta.totalAmount), bold: true });
+  return renderSalesDoc({
+    company, title: "PRICE QUOTATION / ESTIMATE", numberLabel: "Quotation No.",
+    numberValue: String(quotationData.quotationNumber || quotationData.id),
+    dateValue: formatDateDisplay(quotationData.date, "en-GB"),
+    leftLines: left, rightLines: right,
+    subject: quotationData.subjectHeading || undefined,
+    subjectDesc: quotationData.subjectDescription || undefined,
+    priced: true, items: quotationData.lineItems || [], totals,
+    wordsAmount: meta.totalAmount, notes: meta.userNotes || undefined,
+    systemNote: "This is a system generated quotation and does not require any signatures.",
   });
 }
 
