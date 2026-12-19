@@ -222,7 +222,7 @@ function itemUnit(item: any): string {
 }
 function itemExtras(item: any): string[] {
   const out: string[] = [];
-  if (item.product && item.description && item.description.trim() && item.description.trim() !== item.product.name)
+  if (item.product && item.description && item.description.trim() && item.description.trim().toLowerCase() !== item.product.name.trim().toLowerCase())
     out.push(item.description.trim());
   try {
     const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
@@ -321,12 +321,12 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
         ? [
             { key: "sr", label: "SrNo", w: 30, align: "center" as const },
             { key: "code", label: "Code", w: 58, align: "left" as const },
-            { key: "name", label: "Product / Service Name", w: 190, align: "left" as const },
+            { key: "name", label: "Product / Service Name", w: 175, align: "left" as const },
             { key: "unit", label: "Unit", w: 34, align: "center" as const },
             { key: "qty", label: "Quantity", w: 50, align: "right" as const },
             { key: "rate", label: "Rate", w: 52, align: "right" as const },
             { key: "discount", label: "Discount", w: 47, align: "right" as const },
-            { key: "total", label: "Total Value", w: 50.28, align: "right" as const },
+            { key: "total", label: "Total Value", w: 65.28, align: "right" as const },
           ]
         : [
             { key: "sr", label: "SrNo", w: 36, align: "center" as const },
