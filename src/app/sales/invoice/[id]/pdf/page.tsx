@@ -134,7 +134,7 @@ export default function InvoicePdfPage() {
           /* !important + later in document than globals.css, whose
              @page margin:0 !important otherwise wins and pushes the
              fixed footer (bottom:-14mm) off the page entirely. */
-          margin: 9mm 10mm 22mm 10mm !important;
+          margin: 12mm 14mm 24mm 14mm !important;
         }
         @media print {
           html, body {
@@ -164,7 +164,7 @@ export default function InvoicePdfPage() {
             width: 100% !important;
             max-width: none !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 2mm 2mm 0 2mm !important;
             border: none !important;
             box-shadow: none !important;
             border-radius: 0 !important;
@@ -174,7 +174,7 @@ export default function InvoicePdfPage() {
           .page-content { flex: none !important; }
           .page-footer {
             position: fixed !important;
-            bottom: -14mm !important;
+            bottom: -16mm !important;
             left: 0 !important;
             right: 0 !important;
             background: #fff !important;
@@ -275,7 +275,7 @@ export default function InvoicePdfPage() {
       </div>
 
       {/* Main A4 Document Paper Container */}
-      <div className="page-container max-w-4xl mx-auto bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-8 sm:p-12 rounded-2xl shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black">
+      <div className="page-container w-full max-w-[210mm] mx-auto box-border overflow-hidden bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-8 sm:p-12 lg:p-14 rounded-2xl shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black">
         <div className="page-content">
           {selectedCompany === "GREEN_LEAVES" ? (
             /* Official Green Leaves Letterhead Header */

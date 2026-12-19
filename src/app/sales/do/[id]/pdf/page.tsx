@@ -132,7 +132,7 @@ export default function DeliveryOrderPdfPage() {
           /* !important + later in document than globals.css, whose
              @page margin:0 !important otherwise wins and pushes the
              fixed footer (bottom:-14mm) off the page entirely. */
-          margin: 9mm 10mm 22mm 10mm !important;
+          margin: 12mm 14mm 24mm 14mm !important;
         }
         @media print {
           html, body {
@@ -162,7 +162,7 @@ export default function DeliveryOrderPdfPage() {
             width: 100% !important;
             max-width: none !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 2mm 2mm 0 2mm !important;
             border: none !important;
             box-shadow: none !important;
             border-radius: 0 !important;
@@ -172,7 +172,7 @@ export default function DeliveryOrderPdfPage() {
           .page-content { flex: none !important; }
           .page-footer {
             position: fixed !important;
-            bottom: -14mm !important;
+            bottom: -16mm !important;
             left: 0 !important;
             right: 0 !important;
             background: #fff !important;
@@ -326,7 +326,7 @@ export default function DeliveryOrderPdfPage() {
         </div>
       ) : (
         /* Full DO Sheet */
-        <div className="page-container max-w-4xl mx-auto bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-10 shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black font-sans relative overflow-hidden">
+        <div className="page-container w-full max-w-[210mm] mx-auto box-border bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-8 sm:p-12 lg:p-14 shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black font-sans relative overflow-hidden">
           <div className="page-content">
           {/* Background Logo Watermark */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none z-0">
