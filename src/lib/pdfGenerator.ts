@@ -161,12 +161,15 @@ export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS"
     }
 
     // Right Side Header (Official TCE Letterhead)
-    doc.font("Roboto-Bold").fontSize(22).fillColor("#3A1984").text("Technicool Engineering", 130, 38);
-    doc.font("Roboto-Bold").fontSize(8).fillColor("#1f2937").text("MAKE YOUR DESIRE CLIMATE", 130, 64, { align: "left", width: 420 });
-
-    doc.font("Roboto-Regular").fontSize(7.5).fillColor("#374151");
-    doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 130, 76, { width: 420 });
-    doc.text("NTN: G535752  |  STRN: 3277876376780  |  Web: www.technicool.com.pk  |  Mobile: 03218304978", 130, 87, { width: 420 });
+    doc.font("Roboto-Bold").fontSize(21).fillColor("#000000").text("TECHNICOOL ENGINEERING", 130, 34);
+    doc.font("Roboto-Bold").fontSize(8).fillColor("#000000").text("MAKE YOUR DESIRE CLIMATE", 130, 58);
+    doc.font("Roboto-Bold").fontSize(7.5).fillColor("#000000");
+    doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 130, 70, { width: 300 });
+    doc.text("NTN: G535752", 130, 81);
+    doc.text("STRN: 3277876376780", 130, 92);
+    doc.text("Web: www.technicool.com.pk", 430, 70, { width: 123, align: "right" });
+    doc.text("Mobile: 03218304978", 430, 81, { width: 123, align: "right" });
+    doc.moveTo(42, 108).lineTo(553.28, 108).strokeColor("#000000").lineWidth(1.4).stroke();
   }
 }
 
@@ -188,10 +191,11 @@ export function drawLetterheadFooter(doc: any, company: "TCE" | "TECAIR" | "MTS"
     doc.font("Roboto-Bold").fontSize(7.5).fillColor("#000000");
     doc.text("Office: 2nd Floor, Rehmat Tower ,Plot No 18, Sector-R Commercial Area DHA Multan.", 50, footerY + 17, { align: "center", width: 500 });
   } else {
-    doc.moveTo(50, footerY).lineTo(550, footerY).strokeColor("#cbd5e1").lineWidth(0.5).stroke();
-    doc.font("Roboto-Regular").fontSize(7.5).fillColor("#64748b");
-    doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 50, footerY + 6, { align: "center", width: 500 });
-    doc.text("Web: www.technicool.com.pk   |   Email: services@technicool.com.pk", 50, footerY + 16, { align: "center", width: 500 });
+    doc.moveTo(42, footerY).lineTo(553.28, footerY).strokeColor("#000000").lineWidth(1.4).stroke();
+    doc.font("Roboto-Bold").fontSize(8).fillColor("#000000");
+    doc.text("Office No.22 Inside Aneesa Center Opp, MashAllah Electronics Khanewal Road Multan.", 42, footerY + 6, { align: "center", width: 511 });
+    doc.font("Roboto-Bold").fontSize(7.5).fillColor("#000000");
+    doc.text("Web: www.technicool.com.pk        services@technicool.com.pk", 42, footerY + 17, { align: "center", width: 511 });
   }
 }
 
@@ -267,29 +271,28 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
 
       const header = () => {
         drawLetterheadHeader(doc, spec.company);
-        doc.rect(A4.left, 104, W, 21).fill("#1e293b");
-        doc.font(B).fontSize(11).fillColor("#ffffff")
-          .text(spec.title, A4.left, 109, { align: "center", width: W });
-        return 138;
+        doc.font(B).fontSize(12).fillColor("#000000").text(spec.title, A4.left, 118, { width: W });
+        doc.moveTo(A4.left, 136).lineTo(A4.right, 136).strokeColor("#000000").lineWidth(0.8).stroke();
+        return 148;
       };
 
       let y = header();
 
       // Meta blocks (measured heights, no fixed-step overlap)
-      doc.font(B).fontSize(12.5).fillColor("#111827")
-        .text(`${spec.numberLabel}: ${spec.numberValue}`, A4.left, y, { width: 320 });
-      doc.font(R).fontSize(9.5).fillColor("#374151")
-        .text(`Date: ${spec.dateValue}`, 380, y + 1, { width: W - 338, align: "right" });
-      y += 20;
+      doc.font(B).fontSize(10).fillColor("#000000")
+        .text(`${spec.numberLabel} ${spec.numberValue.replace(/^INV-/, "")}`, 380, y, { width: W - 338, align: "right" });
+      doc.font(B).fontSize(10).fillColor("#000000")
+        .text(`Date: ${spec.dateValue}`, 380, y + 16, { width: W - 338, align: "right" });
       const leftW = 320, rightX = 380, rightW = W - 338;
       let ly = y, ry = y;
-      doc.font(R).fontSize(9.5).fillColor("#374151");
+      doc.font(B).fontSize(9.5).fillColor("#000000");
       spec.leftLines.forEach((line, i) => {
-        doc.font(i === 0 ? B : R).fillColor(i === 0 ? "#111827" : "#374151");
+        doc.font(B).fillColor("#000000");
         doc.text(line, A4.left, ly, { width: leftW });
         ly += doc.heightOfString(line, { width: leftW }) + 2.5;
       });
-      doc.font(R).fontSize(9.5).fillColor("#374151");
+      ry += 36;
+      doc.font(B).fontSize(9.5).fillColor("#000000");
       spec.rightLines.forEach((line) => {
         doc.text(line, rightX, ry, { width: rightW, align: "right" });
         ry += doc.heightOfString(line, { width: rightW }) + 2.5;
@@ -305,8 +308,8 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
       y = Math.max(ly, ry) + 8;
 
       if (spec.subject) {
-        doc.font(B).fontSize(10.5).fillColor("#111827").text(`Subject: ${spec.subject}`, A4.left, y, { width: W });
-        y += doc.heightOfString(`Subject: ${spec.subject}`, { width: W }) + 4;
+        doc.font(B).fontSize(10.5).fillColor("#000000").text(`SUBJECT: ${spec.subject.toUpperCase()}`, A4.left, y, { width: W });
+        y += doc.heightOfString(`SUBJECT: ${spec.subject.toUpperCase()}`, { width: W }) + 4;
         if (spec.subjectDesc) {
           doc.font(R).fontSize(9).fillColor("#4b5563").text(spec.subjectDesc, A4.left, y, { width: W });
           y += doc.heightOfString(spec.subjectDesc, { width: W }) + 8;
@@ -318,11 +321,12 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
         ? [
             { key: "sr", label: "SrNo", w: 30, align: "center" as const },
             { key: "code", label: "Code", w: 58, align: "left" as const },
-            { key: "name", label: "Product / Service Name", w: 205, align: "left" as const },
-            { key: "unit", label: "Unit", w: 36, align: "center" as const },
-            { key: "qty", label: "Quantity", w: 52, align: "right" as const },
-            { key: "rate", label: "Rate", w: 58, align: "right" as const },
-            { key: "total", label: "Total Value", w: 72.28, align: "right" as const },
+            { key: "name", label: "Product / Service Name", w: 190, align: "left" as const },
+            { key: "unit", label: "Unit", w: 34, align: "center" as const },
+            { key: "qty", label: "Quantity", w: 50, align: "right" as const },
+            { key: "rate", label: "Rate", w: 52, align: "right" as const },
+            { key: "discount", label: "Discount", w: 47, align: "right" as const },
+            { key: "total", label: "Total Value", w: 50.28, align: "right" as const },
           ]
         : [
             { key: "sr", label: "SrNo", w: 36, align: "center" as const },
@@ -335,11 +339,12 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
       cols.reduce((x, c) => { colX.push(x); return x + c.w; }, A4.left);
 
       const tableHeader = (yy: number) => {
-        doc.rect(A4.left, yy, W, 20).fill("#e8edf5");
-        doc.font(B).fontSize(8.5).fillColor("#1e3a8a");
+        doc.rect(A4.left, yy, W, 20).fill("#f1f5f9");
+        doc.font(B).fontSize(8.5).fillColor("#000000");
         cols.forEach((c, i) =>
           doc.text(c.label, colX[i] + 4, yy + 5.5, { width: c.w - 8, align: c.align }));
-        doc.rect(A4.left, yy, W, 20).strokeColor("#94a3b8").lineWidth(0.6).stroke();
+        doc.rect(A4.left, yy, W, 20).strokeColor("#000000").lineWidth(1.4).stroke();
+        cols.forEach((c, i) => { if (i > 0) doc.moveTo(colX[i], yy).lineTo(colX[i], yy + 20).strokeColor("#000000").lineWidth(1.4).stroke(); });
         return yy + 20;
       };
       const newPage = () => { doc.addPage(); return tableHeader(header()); };
@@ -364,10 +369,10 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
           name,
           unit: itemUnit(item),
           qty: String(item.quantity ?? ""),
-          rate: fmtN(item.salesPrice),
+          rate: fmtN(item.salesPrice), discount: "-",
           total: fmtN(Number(item.quantity || 0) * Number(item.salesPrice || 0)),
         };
-        if (idx % 2 === 1) doc.rect(A4.left, y, W, rowH).fill("#f8fafc");
+        
         cols.forEach((c, i) => {
           doc.font(c.key === "total" || c.key === "qty" ? B : R).fontSize(c.key === "code" ? 8 : 9).fillColor("#111827");
           if (c.key === "name") {
@@ -382,7 +387,8 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
             doc.text(cells[c.key], colX[i] + 4, y + 4.5, { width: c.w - 8, align: c.align });
           }
         });
-        doc.rect(A4.left, y, W, rowH).strokeColor("#cbd5e1").lineWidth(0.5).stroke();
+        doc.rect(A4.left, y, W, rowH).strokeColor("#000000").lineWidth(1.4).stroke();
+        cols.forEach((c, i) => { if (i > 0) doc.moveTo(colX[i], y).lineTo(colX[i], y + rowH).strokeColor("#000000").lineWidth(1.4).stroke(); });
         y += rowH;
       });
 
@@ -395,23 +401,26 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
       const blockH = totals.length * 17 + wordsH + 26;
       if (y + blockH > A4.bottom) { doc.addPage(); y = header(); }
       y += 10;
+      doc.moveTo(330, y - 4).lineTo(A4.right, y - 4).strokeColor("#000000").lineWidth(1.4).stroke();
       totals.forEach((t) => {
         doc.font(t.bold ? B : R).fontSize(t.bold ? 10.5 : 9.5)
-          .fillColor(t.red ? "#b91c1c" : "#111827");
+          .fillColor("#000000");
         doc.text(t.label, 330, y, { width: 140, align: "right" });
         doc.text(t.value, 478, y, { width: A4.right - 478, align: "right" });
         y += 17;
       });
       if (words) {
         y += 4;
-        doc.moveTo(A4.left, y).lineTo(A4.right, y).strokeColor("#94a3b8").lineWidth(0.6).stroke();
+        doc.moveTo(A4.left, y).lineTo(A4.right, y).strokeColor("#000000").lineWidth(0.8).stroke();
         y += 6;
         doc.font(B).fontSize(9.5).fillColor("#111827").text(words, A4.left, y, { width: W });
         y += doc.heightOfString(words, { width: W }) + 4;
       }
-      doc.font(R).fontSize(8.5).fillColor("#4b5563")
+      doc.font(B).fontSize(8.5).fillColor("#000000")
         .text(spec.systemNote, A4.left, y + 2, { width: W, align: "center" });
-      y += 18;
+      y += 16;
+      doc.moveTo(A4.left, y).lineTo(A4.right, y).strokeColor("#000000").lineWidth(0.8).stroke();
+      y += 8;
 
       if (spec.notes) {
         if (y + 40 > A4.bottom) { doc.addPage(); y = header(); }
@@ -434,8 +443,7 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
         doc.switchToPage(range.start + i);
         doc.page.margins.bottom = 0;
         if (spec.company !== "MTS") drawLetterheadFooter(doc, spec.company, 798);
-        doc.font(R).fontSize(7.5).fillColor("#64748b")
-          .text(`Page ${i + 1} of ${range.count}`, A4.right - 90, 822, { width: 90, align: "right", lineBreak: false });
+
       }
       doc.end();
     } catch (err) { reject(err); }
@@ -482,7 +490,7 @@ export function generateInvoicePDF(invoiceData: any, companyOverride?: string): 
 export async function generateDeliveryOrderPDF(doData: any, baseUrlOverride?: string, companyOverride?: string): Promise<Buffer> {
   const doMeta = parseDoMetadata(doData.notes, doData);
   const company = resolveCompany(companyOverride, doData, doMeta);
-  const left = [`Deliver To: ${doData.clientName || doData.customer?.name || "Customer"}`];
+  const left = [`Bill To: ${doData.clientName || doData.customer?.name || "Customer"}`];
   const addr = doData.customer?.address || doData.clientAddress;
   if (addr) left.push(`Customer Address: ${addr}`);
   const phone = doData.clientPhone || doData.customer?.phone;
@@ -501,7 +509,7 @@ export async function generateDeliveryOrderPDF(doData: any, baseUrlOverride?: st
   } catch (e) {}
   const notes = [doMeta.userNotes, doData.driverNotes].filter(Boolean).join("\n") || undefined;
   return renderSalesDoc({
-    company, title: "DELIVERY ORDER / DISPATCH CHALLAN", numberLabel: "DN Number",
+    company, title: "DELIVERY NOTE", numberLabel: "DN Number",
     numberValue: formatDnNumber(doData.doNumber, company) || String(doData.doNumber || doData.id),
     dateValue: formatDateDisplay(doData.date, "en-GB"),
     leftLines: left, rightLines: right,
@@ -1645,7 +1653,7 @@ export function generateMonthlySalarySheetPDF(data: { month: number; year: numbe
 export function generateQuotationPDF(quotationData: any, companyOverride?: string): Promise<Buffer> {
   const meta = parseInvoiceMetadata(quotationData.notes, quotationData);
   const company = resolveCompany(companyOverride, quotationData, meta);
-  const left = [`Prepared For: ${quotationData.clientName || quotationData.customer?.name || "Customer"}`];
+  const left = [`Bill To: ${quotationData.clientName || quotationData.customer?.name || "Customer"}`];
   const addr = quotationData.customer?.address || quotationData.clientAddress;
   if (addr) left.push(`Customer Address: ${addr}`);
   const phone = quotationData.clientPhone || quotationData.customer?.phone;
@@ -1658,7 +1666,7 @@ export function generateQuotationPDF(quotationData: any, companyOverride?: strin
   if (meta.taxAmount > 0) totals.push({ label: `Sales Tax (${meta.taxRate}%):`, value: fmtN(meta.taxAmount) });
   totals.push({ label: "Estimated Total:", value: "Rs. " + fmtN(meta.totalAmount), bold: true });
   return renderSalesDoc({
-    company, title: "PRICE QUOTATION / ESTIMATE", numberLabel: "Quotation No.",
+    company, title: "COMMERCIAL QUOTATION / ESTIMATE", numberLabel: "Quotation No.",
     numberValue: String(quotationData.quotationNumber || quotationData.id),
     dateValue: formatDateDisplay(quotationData.date, "en-GB"),
     leftLines: left, rightLines: right,
