@@ -220,15 +220,27 @@ function itemUnit(item: any): string {
   } catch (e) {}
   return item.product?.unit || item.unit || "Nos";
 }
-function itemExtras(item: any): string[] {
-  const out: string[] = [];
-  if (item.product && item.description && item.description.trim() && item.description.trim().toLowerCase() !== item.product.name.trim().toLowerCase())
-    out.push(item.description.trim());
+function parseExtraFields(item: any): any {
   try {
-    const fields = typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields;
-    if (fields) Object.entries(fields).forEach(([k, v]) => { if (k !== "unit" && v) out.push(`${k}: ${v}`); });
-  } catch (e) {}
-  return out;
+    return (typeof item.extraFields === "string" ? JSON.parse(item.extraFields) : item.extraFields) || {};
+  } catch (e) { return {}; }
+}
+// Display name + sub-description, identical to the print preview pages.
+// extraFields holds internal keys only (unit / customName / scope): customName
+// IS the item title and scope IS its sub-description, so neither may ever be
+// dumped as a raw "key: value" subline (that duplicated the title on QTN-10055).
+function itemName(item: any): string {
+  const extra = parseExtraFields(item);
+  return item.product?.name || extra?.customName || item.description || "Service Item";
+}
+function itemExtras(item: any): string[] {
+  const extra = parseExtraFields(item);
+  const name = itemName(item).trim().toLowerCase();
+  const sub = item.product
+    ? (item.description || "")
+    : (extra?.scope || item.description || "");
+  const subTrim = String(sub).trim();
+  return subTrim && subTrim.toLowerCase() !== name ? [subTrim] : [];
 }
 
 interface SalesDocSpec {
@@ -351,7 +363,7 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
 
       y = tableHeader(y + 4);
       spec.items.forEach((item: any, idx: number) => {
-        const name = item.product?.name || item.description || "Service Item";
+        const name = itemName(item);
         const extras = itemExtras(item);
         const nameCol = cols.find((c) => c.key === "name")!;
         doc.font(R).fontSize(9);
