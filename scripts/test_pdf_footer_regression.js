@@ -44,5 +44,12 @@ check("scope differs -> shown once", sub("Core Cutting", false, null, "Wall cutt
 check("product description == name (case/space) -> suppressed", sub("Y-Joint", true, " y-joint ", null) === null);
 check("product description differs -> shown", sub("Y-Joint", true, "Model FQZHN-02D", null) === "Model FQZHN-02D");
 
+// Header spacing: titles/banners below letterhead bottom (PO banner y=88
+// overlapped TCE NTN/STRN/Mobile lines; header ends y=108)
+check("letterhead returns bottom edge", gen.includes("): number {") && gen.includes("return 108;"));
+check("PO banner below letterhead", gen.includes("const bannerY = headerBottom + 8;") && !gen.includes("doc.rect(startX, 88,"));
+check("PO details below banner", gen.includes("const detailsY = bannerY + 24;"));
+check("sales title below letterhead", gen.includes("headerBottom + 10") && gen.includes("return headerBottom + 40;"));
+
 console.log(fail ? `\n${fail} FAILURES` : "\nALL PASS");
 process.exit(fail ? 1 : 0);

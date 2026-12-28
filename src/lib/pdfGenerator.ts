@@ -38,7 +38,11 @@ function registerAppFonts(doc: any) {
   doc.font("Roboto-Regular"); // Set default
 }
 
-export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES") {
+// Returns the y coordinate of the header's bottom edge (rule/banner end) so
+// callers place titles/banners BELOW the letterhead for every company.
+// (PO banner was hardcoded at y=88 while the TCE header ends at y=108,
+// overlapping the NTN/STRN/Mobile lines.)
+export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS" | "GREEN_LEAVES"): number {
   if (company === "GREEN_LEAVES") {
     let glLogoLoaded = false;
     try {
@@ -63,6 +67,7 @@ export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS"
       doc.moveTo(50, 96).lineTo(550, 96).strokeColor("#000000").lineWidth(0.75).stroke();
       doc.restore();
     }
+    return glLogoLoaded ? 100 : 96;
   } else if (company === "MTS") {
     let mtsLogoLoaded = false;
     try {
@@ -95,6 +100,7 @@ export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS"
     // Double horizontal line across page below header
     doc.moveTo(50, 93).lineTo(550, 93).strokeColor("#000000").lineWidth(1.5).stroke();
     doc.moveTo(50, 96).lineTo(550, 96).strokeColor("#000000").lineWidth(0.75).stroke();
+    return 96;
   } else if (company === "TECAIR") {
     let tecairLogoLoaded = false;
     try {
@@ -120,6 +126,7 @@ export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS"
 
     // Horizontal line across page below header
     doc.moveTo(50, 88).lineTo(550, 88).strokeColor("#000000").lineWidth(1).stroke();
+    return 88;
   } else {
     // TCE Logo Left
     let logoLoaded = false;
@@ -170,6 +177,7 @@ export function drawLetterheadHeader(doc: any, company: "TCE" | "TECAIR" | "MTS"
     doc.text("Web: www.technicool.com.pk", 430, 70, { width: 123, align: "right" });
     doc.text("Mobile: 03218304978", 430, 81, { width: 123, align: "right" });
     doc.moveTo(42, 108).lineTo(553.28, 108).strokeColor("#000000").lineWidth(1.4).stroke();
+    return 108;
   }
 }
 
@@ -282,10 +290,10 @@ function renderSalesDoc(spec: SalesDocSpec): Promise<Buffer> {
       const W = A4.right - A4.left;
 
       const header = () => {
-        drawLetterheadHeader(doc, spec.company);
-        doc.font(B).fontSize(12).fillColor("#000000").text(spec.title, A4.left, 118, { width: W });
-        doc.moveTo(A4.left, 136).lineTo(A4.right, 136).strokeColor("#000000").lineWidth(0.8).stroke();
-        return 148;
+        const headerBottom = drawLetterheadHeader(doc, spec.company);
+        doc.font(B).fontSize(12).fillColor("#000000").text(spec.title, A4.left, headerBottom + 10, { width: W });
+        doc.moveTo(A4.left, headerBottom + 28).lineTo(A4.right, headerBottom + 28).strokeColor("#000000").lineWidth(0.8).stroke();
+        return headerBottom + 40;
       };
 
       let y = header();
@@ -1920,16 +1928,18 @@ export function generatePurchaseOrderPDF(poData: any, companyOverride?: string):
       const endX = startX + contentWidth; // 555
 
       // Draw Company Letterhead Header
-      drawLetterheadHeader(doc, company);
+      const headerBottom = drawLetterheadHeader(doc, company);
 
-      // Title Banner
-      doc.rect(startX, 88, contentWidth, 18).fill("#1e293b");
-      doc.font("Roboto-Bold").fontSize(10).fillColor("#ffffff").text("PURCHASE ORDER", startX, 92, { align: "center", width: contentWidth });
+      // Title Banner - below the letterhead bottom edge for every company
+      // (was fixed y=88, overlapping TCE NTN/STRN/Mobile lines ending y=108)
+      const bannerY = headerBottom + 8;
+      doc.rect(startX, bannerY, contentWidth, 18).fill("#1e293b");
+      doc.font("Roboto-Bold").fontSize(10).fillColor("#ffffff").text("PURCHASE ORDER", startX, bannerY + 4, { align: "center", width: contentWidth });
 
       const vendor = poData.vendor || {};
 
       // PO Details Box
-      const detailsY = 112;
+      const detailsY = bannerY + 24;
       doc.font("Roboto-Bold").fontSize(11).fillColor("#1f2937").text(`PO NUMBER: ${poData.poNumber || "-"}`, startX, detailsY);
       doc.font("Roboto-Regular").fontSize(8.5).fillColor("#374151");
       doc.text(`PO Date: ${formatDateDisplay(poData.createdAt || poData.date || new Date(), "en-GB")}`, startX, detailsY + 16);
