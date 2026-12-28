@@ -156,9 +156,8 @@ export default function DeliveryOrderPdfPage() {
           }
           * { color: #000 !important; }
           .page-container {
-            display: flex !important;
-            flex-direction: column !important;
-            min-height: calc(100vh - 26mm) !important;
+            display: block !important;
+            min-height: 0 !important;
             height: auto !important;
             width: 100% !important;
             max-width: none !important;
@@ -171,9 +170,28 @@ export default function DeliveryOrderPdfPage() {
             box-sizing: border-box !important;
           }
           .page-content { flex: none !important; }
+          /* Footer pinned to the bottom of EVERY printed page (letterhead
+             style). The doc-sheet tfoot spacer below reserves its height on
+             each page so content never runs underneath it; without the fixed
+             pin Chrome drops the footer right after the content on the last
+             page, leaving it floating mid-page. */
+          .page-container .doc-sheet {
+            font-size: 1rem !important;
+            line-height: normal !important;
+          }
+          .page-container .doc-sheet > tbody > tr > td {
+            padding: 0 !important;
+          }
+          .page-container .doc-sheet > tfoot > tr > td.doc-footer-spacer {
+            height: 13mm !important;
+            padding: 0 !important;
+          }
           .page-footer {
-            position: static !important;
-            margin-top: auto !important;
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 2mm !important;
+            right: 2mm !important;
+            margin-top: 0 !important;
             background: #fff !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
@@ -332,7 +350,8 @@ export default function DeliveryOrderPdfPage() {
       ) : (
         /* Full DO Sheet */
         <div className="page-container w-full max-w-[210mm] mx-auto box-border bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-8 sm:p-12 lg:p-14 shadow-xl print:border-none print:shadow-none print:m-0 print:max-w-none print:w-full print:bg-white text-black font-sans relative overflow-hidden">
-          <div className="page-content">
+          <table className="doc-sheet w-full border-separate border-spacing-0"><tbody><tr><td className="p-0 align-top">
+        <div className="page-content">
           {/* Background Logo Watermark */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none z-0">
             <img
@@ -476,9 +495,8 @@ export default function DeliveryOrderPdfPage() {
                   }
                   const unitName = extra?.unit || item.product?.unit || item.unit || "Nos";
                   const displayName = item.product?.name || extra?.customName || item.description || "Service Item";
-                  const subDescription = item.product
-                    ? (item.description && item.description !== item.product.name ? item.description : null)
-                    : (extra?.scope || (item.description && item.description !== displayName ? item.description : null));
+                  const rawSub = item.product ? item.description : (extra?.scope || item.description);
+                  const subDescription = rawSub && String(rawSub).trim().toLowerCase() !== displayName.trim().toLowerCase() ? rawSub : null;
 
                   return (
                     <tr key={item.id} className="text-black font-semibold">
@@ -551,6 +569,8 @@ export default function DeliveryOrderPdfPage() {
           {/* Dotted border at bottom */}
           <div className="border-b border-dotted border-black w-full mt-4 mb-2"></div>
         </div>
+
+        </td></tr></tbody><tfoot><tr><td className="doc-footer-spacer p-0"></td></tr></tfoot></table>
 
         {/* Letterhead Footer */}
         {selectedCompany === "MTS" ? null : selectedCompany === "GREEN_LEAVES" ? (

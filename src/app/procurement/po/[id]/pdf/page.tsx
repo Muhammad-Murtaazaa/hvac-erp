@@ -189,8 +189,21 @@ export default function POPdfPage() {
           .page-content {
             padding: 0 8mm !important;
           }
+          /* Footer pinned to the bottom of EVERY printed page. The tfoot
+             cell reserves its height on each page (spacer) so content never
+             runs underneath; a plain repeating tfoot is dropped by Chrome
+             right after the content on the last page (footer floating up,
+             PO-10023 page 2). */
           .page-footer-inner {
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            background: #fff !important;
             padding: 3mm 8mm 5mm 8mm !important;
+          }
+          .po-sheet > tfoot > tr > td {
+            height: 19mm !important;
           }
           .watermark {
             display: none !important;

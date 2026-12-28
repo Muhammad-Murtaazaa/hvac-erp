@@ -1893,11 +1893,12 @@ export function generateStockValuationPDF(data: {
 export function generatePurchaseOrderPDF(poData: any, companyOverride?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ 
-        margins: { top: 25, bottom: 20, left: 40, right: 40 }, 
-        size: "A4", 
+      const doc = new PDFDocument({
+        margins: { top: 25, bottom: 20, left: 40, right: 40 },
+        size: "A4",
         font: fontRegularPath,
-        autoFirstPage: true 
+        autoFirstPage: true,
+        bufferPages: true
       });
       const chunks: Buffer[] = [];
 
@@ -2035,7 +2036,8 @@ export function generatePurchaseOrderPDF(poData: any, companyOverride?: string):
       });
       y = curY + 8;
 
-      // Signatures
+      // Signatures (keep clear of the bottom-stamped footer)
+      if (y > 700) { doc.addPage(); y = 60; }
       const sigY = Math.max(y, 730);
       doc.moveTo(startX + 20, sigY).lineTo(startX + 160, sigY).strokeColor("#94a3b8").lineWidth(0.75).stroke();
       doc.font("Roboto-Regular").fontSize(7.5).fillColor("#64748b").text("Procurement Officer", startX + 20, sigY + 4, { width: 140, align: "center" });
@@ -2043,8 +2045,14 @@ export function generatePurchaseOrderPDF(poData: any, companyOverride?: string):
       doc.moveTo(endX - 160, sigY).lineTo(endX - 20, sigY).strokeColor("#94a3b8").lineWidth(0.75).stroke();
       doc.text("Authorized Signature & Stamp", endX - 160, sigY + 4, { width: 140, align: "center" });
 
-      // Draw Letterhead Footer
-      drawLetterheadFooter(doc, company, sigY + 32);
+      // Letterhead footer stamped at the bottom of EVERY page, same as the
+      // sales documents - never floating after the content/signatures.
+      const poRange = doc.bufferedPageRange();
+      for (let i = 0; i < poRange.count; i++) {
+        doc.switchToPage(poRange.start + i);
+        doc.page.margins.bottom = 0;
+        if (company !== "MTS") drawLetterheadFooter(doc, company, 798);
+      }
 
       doc.end();
     } catch (err) {
