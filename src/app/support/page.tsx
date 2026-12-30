@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { Plus, CheckCircle, Clock, Wrench, User, MapPin, Phone, HelpCircle, FileText, CalendarDays, History, Download, Share2, Eye, Image as ImageIcon, Trash2, Upload, Paperclip, X, Receipt, ExternalLink, Edit2 } from "lucide-react";
+import { Plus, CheckCircle, Clock, Wrench, User, MapPin, Phone, HelpCircle, FileText, CalendarDays, History, Download, Share2, Eye, Image as ImageIcon, Trash2, Upload, Paperclip, X, Receipt, ExternalLink, Edit2, Printer } from "lucide-react";
 import SearchFilter from "@/components/shared/SearchFilter";
 import SkeletonTable from "@/components/shared/SkeletonTable";
 import BulkActionBar from "@/components/shared/BulkActionBar";
@@ -524,6 +524,59 @@ function SupportPageContent() {
 
   const technicians = employees.filter((e) => e.department === "SERVICE");
 
+  // Print the complaint register / work report: ticked rows if any are
+  // selected, otherwise every row matching the current search/status
+  // filter (all pages, not just the 20 on screen). Landscape A4 so the
+  // full register fits without sideways scrolling on paper.
+  const handlePrintWorkReport = () => {
+    const rows = selectedTicketIds.length > 0
+      ? filteredTickets.filter((t) => selectedTicketIds.includes(t.id))
+      : filteredTickets;
+    if (rows.length === 0) {
+      toast({ title: "Nothing to Print", message: "No complaint records match the current filter.", type: "warning" });
+      return;
+    }
+    const esc = (v: any) =>
+      String(v ?? "-").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    let totAmt = 0, totRec = 0, totPend = 0;
+    const body = rows.map((t, i) => {
+      const fin = getTicketFinancials(t);
+      totAmt += fin.amt; totRec += fin.rec; totPend += fin.pend;
+      const date = new Date(t.createdAt).toLocaleDateString("en-GB").replace(/\//g, "-");
+      return `<tr><td class="c">${i + 1}</td><td class="nw">${esc(date)}</td><td><b>${esc(t.customerName)}</b></td><td>${esc(t.customerAddress)}</td><td class="nw">${esc(t.customerPhone)}</td><td>${esc(t.technician ? t.technician.name : "Unassigned")}</td><td>${esc(t.description)}</td><td>${esc(t.remarks || "-")}</td><td class="nw">${esc(t.status)}</td><td class="nw">${esc(t.invoice ? t.invoice.invoiceNumber : "-")}</td><td class="r">${fin.amt.toLocaleString()}</td><td class="r">${fin.rec.toLocaleString()}</td><td class="r">${fin.pend.toLocaleString()}</td></tr>`;
+    }).join("");
+    const statusNote = status ? ` &middot; Status: ${esc(status)}` : "";
+    const selNote = selectedTicketIds.length > 0 ? " &middot; Selected rows only" : "";
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Complaint Work Report</title><style>
+      @page { size: A4 landscape; margin: 10mm; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; }
+      h1 { font-size: 16px; margin: 0 0 2px; }
+      .sub { font-size: 10px; color: #555; margin-bottom: 8px; }
+      table { width: 100%; border-collapse: collapse; font-size: 9px; }
+      th, td { border: 1px solid #bbb; padding: 3px 4px; vertical-align: top; text-align: left; }
+      th { background: #f1f5f9; }
+      thead { display: table-header-group; }
+      tr { page-break-inside: avoid; }
+      .c { text-align: center; } .r { text-align: right; font-family: monospace; } .nw { white-space: nowrap; }
+      tfoot td { font-weight: bold; background: #f8fafc; }
+    </style></head><body>
+    <h1>Service Complaints &mdash; Work Report</h1>
+    <div class="sub">Printed ${esc(new Date().toLocaleString("en-GB"))} &middot; ${rows.length} record(s)${statusNote}${selNote}</div>
+    <table><thead><tr><th>Sr.No</th><th>Date</th><th>Client Name</th><th>Address</th><th>Cell</th><th>Technician</th><th>Problem</th><th>Repairing Detail</th><th>Status</th><th>Invoice No</th><th>Amount</th><th>Received</th><th>Pending Amount</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td colspan="10" class="r">Totals (PKR)</td><td class="r">${totAmt.toLocaleString()}</td><td class="r">${totRec.toLocaleString()}</td><td class="r">${totPend.toLocaleString()}</td></tr></tfoot>
+    </table>
+    <script>window.onload = function () { window.print(); };</script>
+    </body></html>`;
+    const win = window.open("", "_blank");
+    if (!win) {
+      toast({ title: "Popup Blocked", message: "Allow popups for this site, then press Print Work Report again.", type: "warning" });
+      return;
+    }
+    win.document.write(html);
+    win.document.close();
+  };
+
   const paginatedTickets = useMemo(() => {
     return filteredTickets.slice((page - 1) * 20, page * 20);
   }, [filteredTickets, page]);
@@ -571,6 +624,15 @@ function SupportPageContent() {
                   <span>Onboard Technician</span>
                 </button>
               ) : activeTab === "tickets" ? (
+                <>
+                <button
+                  onClick={handlePrintWorkReport}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95"
+                  title="Print the complaint register / work report (ticked rows, or all rows matching the filter)"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Work Report</span>
+                </button>
                 <button
                   onClick={() => setIsCreateOpen(true)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 active:scale-95"
@@ -578,6 +640,7 @@ function SupportPageContent() {
                   <Plus className="w-4 h-4" />
                   <span>Log Service Complaint</span>
                 </button>
+                </>
               ) : null}
             </div>
           )}
@@ -733,8 +796,21 @@ function SupportPageContent() {
 
           {/* Service Complaints Excel-matched Table */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Complaint Register — scroll sideways (bottom bar / Shift + mouse wheel) to see Amount, Pending &amp; Edit, or print the full report.
+              </span>
+              <button
+                onClick={handlePrintWorkReport}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition-all active:scale-95"
+                title="Print the complaint register / work report (ticked rows, or all rows matching the filter)"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Work Report{selectedTicketIds.length > 0 ? ` (${selectedTicketIds.length} selected)` : ` (${filteredTickets.length})`}</span>
+              </button>
+            </div>
+            <div className="overflow-x-scroll pb-1" style={{ scrollbarWidth: "auto" }}>
+              <table className="w-full min-w-[1520px] text-left border-collapse text-[11px]">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-100 dark:border-slate-800">
                     <th className="p-3 text-center w-8" onClick={(e) => e.stopPropagation()}>
@@ -764,7 +840,7 @@ function SupportPageContent() {
                     <th className="p-3 text-right">Amount</th>
                     <th className="p-3 text-right">Received</th>
                     <th className="p-3 text-right">Pending Amount</th>
-                    <th className="p-3 text-center">Action</th>
+                    <th className="p-3 text-center sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -842,7 +918,7 @@ function SupportPageContent() {
                         <td className="p-3 text-right font-mono font-bold">{amt.toLocaleString()}</td>
                         <td className="p-3 text-right font-mono text-emerald-500 font-bold">{rec.toLocaleString()}</td>
                         <td className="p-3 text-right font-mono text-rose-500 font-bold">{pend.toLocaleString()}</td>
-                        <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                        <td className="p-3 text-center sticky right-0 z-10 bg-white dark:bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]" onClick={(e) => e.stopPropagation()}>
                           <div className="flex justify-center items-center gap-1.5">
                             <button
                               onClick={() => {
